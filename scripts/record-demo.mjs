@@ -1,9 +1,15 @@
-// Build and serve the static export first. Run: node scripts/record-demo.mjs http://127.0.0.1:3000/
+// Start npm run demo:live. Record its live console with AEGIS_EVIDENCE pointing to its evidence directory.
 // Requires Chromium, Playwright's ffmpeg, ffmpeg, ffprobe and espeak.
 // The committed narration used piper-tts 1.9.0 and the en_US-ljspeech-medium voice.
 // Set PIPER_MODEL to its .onnx file (keep the sibling .onnx.json) and PIPER_PYTHON to the interpreter.
 import { chromium } from "playwright";
-import { mkdtempSync, writeFileSync, rmSync, existsSync } from "node:fs";
+import {
+  mkdtempSync,
+  writeFileSync,
+  readFileSync,
+  rmSync,
+  existsSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -11,7 +17,7 @@ import assert from "node:assert/strict";
 import { performance } from "node:perf_hooks";
 import { setTimeout as pause } from "node:timers/promises";
 
-const base = new URL(process.argv[2] || "http://127.0.0.1:3000/");
+const base = new URL(process.argv[2] || "http://127.0.0.1:4242/");
 const url = (name) => new URL(name, base).href;
 const output = resolve("docs/aegis-demo.mp4");
 const work = mkdtempSync(join(tmpdir(), "aegis-film-"));
@@ -95,7 +101,7 @@ function excerpt(title, sections) {
     )
     .join("");
   return (
-    '<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#cfcdcb;color:#1c3529;font:20px Arial,sans-serif}header{background:#122d23;color:#f7fae9;padding:22px 48px;font-size:22px}main{padding:48px}label{font:16px monospace;letter-spacing:1px;color:#496048}h1{font:52px Georgia;margin:8px 0 28px}article{display:flex;gap:22px}section{min-width:0;flex:1;background:#efedeb;border:1px solid #bbc7b8;padding:24px;border-radius:6px}h2{font:26px Georgia;margin:0 0 16px}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.58 monospace}footer{margin-top:16px;font:15px monospace;color:#4e6552}</style><header>Aegis · Local rehearsal evidence</header><main><label>WEB/PUBLIC/PROOF.JSON</label><h1>' +
+    '<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#cfcdcb;color:#1c3529;font:20px Arial,sans-serif}header{background:#122d23;color:#f7fae9;padding:22px 48px;font-size:22px}main{padding:48px}label{font:16px monospace;letter-spacing:1px;color:#496048}h1{font:52px Georgia;margin:8px 0 28px}article{display:flex;gap:22px}section{min-width:0;flex:1;background:#efedeb;border:1px solid #bbc7b8;padding:24px;border-radius:6px}h2{font:26px Georgia;margin:0 0 16px}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.58 monospace}footer{margin-top:16px;font:15px monospace;color:#4e6552}</style><header>Aegis · Local rehearsal evidence</header><main><label>LOCAL REHEARSAL / PROOF.JSON</label><h1>' +
     escape(title) +
     "</h1><article>" +
     sectionsHtml +
@@ -109,10 +115,15 @@ function stamp(seconds) {
 
 let browser;
 try {
-  const proofResponse = await fetch(url("proof.json"));
-  if (!proofResponse.ok)
-    throw Error("Serve a built export containing the recorded proof bundle.");
-  const proof = await proofResponse.json();
+  const dir = process.env.AEGIS_EVIDENCE;
+  if (!dir || !["localhost", "127.0.0.1"].includes(base.hostname))
+    throw Error(
+      "Use the running local rehearsal URL and set AEGIS_EVIDENCE to its evidence directory.",
+    );
+  const proof = JSON.parse(readFileSync(join(dir, "proof.json"), "utf8"));
+  const deployment = await (await fetch(url("local.json"))).json();
+  assert.equal(deployment.mode, "local");
+  assert.equal(deployment.market.wallet, proof.contracts.market.wallet);
   assert.equal(proof.mode, "local-rehearsal");
   assert.equal(proof.entries.length, 12);
   const [honest, rogue] = proof.verdicts;
@@ -161,6 +172,9 @@ try {
       ],
     ]),
   ];
+  await fetch(base).then((r) => {
+    if (!r.ok) throw Error("Could not warm the local console.");
+  });
   const times = voiceFiles();
   console.log(
     "Narration:",
@@ -196,7 +210,7 @@ try {
     });
   });
   const overview = async () => {
-    await page.goto(url("?mode=replay"));
+    await page.goto(url("?mode=live"));
     await page.getByRole("heading", { name: "Operations overview" }).waitFor();
   };
   const tab = (title) =>
@@ -214,7 +228,7 @@ try {
     await target.click();
     await page.locator(".event-evidence").scrollIntoViewIfNeeded();
   }
-  await page.goto(url("?mode=replay#presentation"));
+  await page.goto(url("#presentation"));
   await page
     .getByRole("button", { name: "Open console", exact: true })
     .waitFor();
@@ -229,7 +243,9 @@ try {
     );
   }
   await scene(0, async () => {
-    await pause(Math.min(7200, times[0] * 620));
+    await pause(1400);
+    await page.mouse.wheel(0, 650);
+    await pause(2800);
     await page
       .getByRole("button", { name: "Open console", exact: true })
       .click();
@@ -237,7 +253,7 @@ try {
   });
   await scene(1, async () => {
     await tab("Policy");
-    await page.getByText("This recorded policy is read-only.").waitFor();
+    await page.getByLabel(/^Daily cap/).waitFor();
   });
   await scene(2, async () => {
     await tab("Activity");
@@ -272,9 +288,9 @@ try {
   });
   await scene(7, async () => {
     await tab("Activity");
-    await search().fill("rehearsal router");
+    await search().fill(deployment.swaps.router);
     await row("Spend executed");
-    await page.getByText(/Rehearsal router delivered 2 LUSD/).waitFor();
+    await page.locator(".event-evidence").waitFor();
   });
   await scene(8, overview);
   await pause(350);
@@ -334,6 +350,8 @@ try {
     "[voice]",
     "-map",
     String(marks.length + 1) + ":s",
+    "-ss",
+    String(marks[0]),
     "-c:v",
     "libx264",
     "-preset",

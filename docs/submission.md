@@ -13,8 +13,8 @@ Use the official prize page and select the eligible from-scratch tracks when sub
 
 ## Demo and handoff
 
-Open the recorded console or run the interactive rehearsal. Show the spend rejection and rogue-worker refund, then open the honest report and its ENS record. Finish with the wallet-routed swap. The public replay exposes the fixture boundaries and local transaction evidence. A single verifier and a single writer are part of the MVP trust model. Gemini is optional during offline rehearsals. HTS settlement, x402, decentralized verification and Bitcoin collateral are outside this native-asset build.
+Run the interactive local rehearsal to demonstrate Aegis market activity, or open a funded public deployment. Show the spend rejection and rogue-worker refund, then open the honest report and its ENS record. Finish with the wallet-routed swap. The archived rehearsal includes its fixtures and local transaction evidence. A single verifier and a single writer are part of the MVP trust model. Gemini is optional during offline rehearsals. HTS settlement, x402, decentralized verification and Bitcoin collateral are outside this native-asset build.
 
-[Hosted console](https://suyashalphac.github.io/aegis-agent-market/) · [Fallback recording](aegis-demo.mp4) · [Receipt bundle](../web/public/proof.json) · [Public deployment](testnet.md) · [Developer feedback](../FEEDBACK.md)
+[Hosted console](https://suyashalphac.github.io/aegis-agent-market/) · [Fallback recording](aegis-demo.mp4) · [Receipt bundle](rehearsal/proof.json) · [Public deployment](testnet.md) · [Developer feedback](../FEEDBACK.md)
 
 Credentialed testnet deployment, explorer confirmation, the feedback form, prize selections and final submission remain participant-controlled. The rehearsal video demonstrates local operation. Replace or supplement it with public-chain evidence for prize judging.

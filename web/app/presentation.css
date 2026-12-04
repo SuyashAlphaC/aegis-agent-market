@@ -251,7 +251,11 @@
 .signal-line b {
   width: clamp(5px, 1cqw, 14px);
   height: clamp(4px, 0.75cqh, 8px);
-  background: repeating-linear-gradient(90deg, transparent 0 29%, #e5a0a7 29% 40%);
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 29%,
+    #e5a0a7 29% 40%
+  );
   z-index: 1;
 }
 .signal-l b {
@@ -835,7 +839,12 @@
   left: 2%;
   right: 2%;
   height: 1px;
-  background: linear-gradient(to right, #ba203b 37%, transparent 37% 63%, #ba203b 63%);
+  background: linear-gradient(
+    to right,
+    #ba203b 37%,
+    transparent 37% 63%,
+    #ba203b 63%
+  );
 }
 .record-cross::before,
 .record-cross::after {
@@ -976,93 +985,49 @@
   height: 1.35em;
   border: 1px solid currentColor;
   border-radius: 3px;
-  background: repeating-linear-gradient(0deg, transparent 0 3px, #dadada 3px 4px);
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    #dadada 3px 4px
+  );
   background-clip: content-box;
   padding: 3px;
 }
 .film-evidence[hidden] {
   display: none;
 }
-.film-transport {
+.landing-scroll {
+  position: relative;
+  height: 680svh;
+}
+.landing-scroll > .film-stage {
+  position: sticky;
+  top: 0;
+}
+.scroll-guide {
   position: absolute;
   z-index: 14;
-  bottom: 0.7%;
+  bottom: 1.4%;
   left: var(--inset);
   display: flex;
   align-items: center;
   gap: 8px;
-  height: clamp(23px, 3.1cqh, 36px);
+  font:
+    11px/1.2 "IBM Plex Mono",
+    monospace;
   color: #211b1b;
 }
-.film-stage[data-chapter="2"] .film-transport {
-  color: #e5e1dd;
+.scroll-guide i {
+  width: clamp(30px, 5vw, 85px);
+  height: 2px;
+  background: linear-gradient(
+    to right,
+    currentColor calc(var(--scroll-progress, 0) * 100%),
+    #8887 0
+  );
 }
-.film-transport .film-play {
-  display: grid;
-  place-items: center;
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  color: inherit;
-}
-.pause-symbol {
-  display: block;
-  width: 7px;
-  height: 8px;
-  border-left: 2px solid currentColor;
-  border-right: 2px solid currentColor;
-}
-.play-symbol {
-  display: block;
-  width: 0;
-  height: 0;
-  margin-left: 2px;
-  border: 4px solid transparent;
-  border-right: 0;
-  border-left: 6px solid currentColor;
-}
-.film-transport input {
-  appearance: none;
-  width: clamp(50px, 6.9vw, 115px);
-  height: 20px;
-  background: transparent;
-  cursor: ew-resize;
-  color: inherit;
-  padding: 0;
-  margin: 0;
-}
-.film-transport input::-webkit-slider-runnable-track {
-  height: 1px;
-  background: currentColor;
-}
-.film-transport input::-moz-range-track {
-  height: 1px;
-  background: currentColor;
-}
-.film-transport input::-webkit-slider-thumb {
-  appearance: none;
-  border: 0;
-  width: 4px;
-  height: 9px;
-  margin-top: -4px;
-  background: currentColor;
-}
-.film-transport input::-moz-range-thumb {
-  border: 0;
-  width: 4px;
-  height: 9px;
-  border-radius: 0;
-  background: currentColor;
-}
-.film-transport span {
-  font:
-    400 clamp(10px, 0.8vw, 13px) / 1 "IBM Plex Mono",
-    monospace;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.04em;
+.film-stage[data-chapter="2"] .scroll-guide {
+  color: #fff;
 }
 .menu-scrim {
   position: absolute;
@@ -1278,7 +1243,7 @@
     translate: none;
     padding: 8px 12px;
   }
-  .film-transport {
+  .scroll-guide {
     bottom: 1.5%;
   }
 }
@@ -1310,11 +1275,6 @@
   }
 }
 
-.film-transport input {
-  min-height: 0;
-  border: 0;
-  border-radius: 0;
-}
 .film-loading {
   display: grid;
   place-items: center;

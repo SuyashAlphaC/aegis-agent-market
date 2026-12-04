@@ -19,6 +19,8 @@
     "start": "serve web/out -l 3000",
     "demo:live": "tsx scripts/demo.ts --serve",
     "demo:record": "tsx scripts/demo.ts --record",
+    "testnet:prepare": "node scripts/prepare-testnet.mjs",
+    "testnet:status": "tsx --env-file-if-exists=.env scripts/testnet-status.ts",
     "verify:contracts": "tsx --env-file-if-exists=.env scripts/verify-contracts.ts"
   },
   "dependencies": {

@@ -203,18 +203,6 @@ h3 {
   background: #5a5958;
   border-radius: 50%;
 }
-.source-tag.replay {
-  background: #ebeae9;
-  color: #444342;
-}
-.source-tag.replay:before {
-  border: 1.5px solid #5c5b5a;
-  border-radius: 0;
-  background: transparent;
-  box-shadow:
-    2px -2px #ebeae9,
-    3px -3px #5c5b5a;
-}
 .refresh-btn {
   background: transparent;
 }
@@ -962,4 +950,78 @@ fieldset {
 }
 body:has(.film-stage) .mode-switcher {
   display: none;
+}
+
+.network-ledger {
+  margin: 0 0 22px;
+  padding: clamp(16px, 2.2vw, 30px);
+}
+.ledger-stamp,
+.ledger-search {
+  font:
+    12px/1.5 "IBM Plex Mono",
+    monospace;
+}
+.ledger-search {
+  display: grid;
+  gap: 6px;
+  max-width: 500px;
+  margin: 12px 0;
+}
+.ledger-search input {
+  width: 100%;
+}
+.network-ledger details {
+  border-top: 1px solid #bbb8b6;
+}
+.network-ledger summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(75px, auto) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  cursor: pointer;
+}
+.network-ledger summary:focus-visible {
+  outline: 2px solid #a00021;
+}
+.network-ledger summary strong,
+.network-ledger summary small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.network-ledger summary strong {
+  font-size: 13px;
+}
+.network-ledger summary small,
+.ledger-result,
+.network-ledger time {
+  font:
+    11px/1.5 "IBM Plex Mono",
+    monospace;
+}
+.network-ledger dl {
+  margin: 0 0 16px;
+}
+.network-ledger dd {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  .network-ledger summary {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .network-ledger summary time {
+    grid-column: 1/-1;
+  }
+}
+.network-ledger summary time::after {
+  content: "+";
+  display: inline-block;
+  width: 1em;
+  margin-left: 1em;
+  text-align: center;
+}
+.network-ledger details[open] summary time::after {
+  content: "−";
 }

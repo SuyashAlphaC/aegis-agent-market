@@ -1,21 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 
-export const duration = 39.6;
+const duration = 39.6;
+// Hold the closing mark at the bottom of the landing page.
+const end = 37.2;
 export const chapters = [
   { name: "Overview", time: 0 },
   { name: "Wallet", time: 3.6 },
-  { name: "Verification", time: 12.1 },
+  { name: "Verification", time: 13.8 },
   { name: "Agents", time: 20.2 },
   { name: "Record", time: 24 },
-  { name: "Calibration", time: 31.5 },
+  { name: "Calibration", time: 33.4 },
 ] as const;
 
 type Cue = readonly [seconds: number, frame: Keyframe];
 type Track = readonly [selector: string, cues: readonly Cue[]];
 const opacity = (value: number): Keyframe => ({ opacity: value });
-const pose = (alpha: number, transform: string): Keyframe => ({ opacity: alpha, transform });
+const pose = (alpha: number, transform: string): Keyframe => ({
+  opacity: alpha,
+  transform,
+});
 
 // Seconds follow the presentation inside the supplied recording. Keep stage
 // centering on the parents so the same trajectories work in portrait and landscape.
@@ -280,9 +291,27 @@ const tracks: Track[] = [
   [
     ".radial-core",
     [
-      [28, { filter: "grayscale(1) contrast(.3) brightness(2.2)", transform: "scale(.75)" }],
-      [31.25, { filter: "grayscale(1) contrast(.3) brightness(2.2)", transform: "scale(.9)" }],
-      [33.46, { filter: "grayscale(0) contrast(1) brightness(1)", transform: "scale(1)" }],
+      [
+        28,
+        {
+          filter: "grayscale(1) contrast(.3) brightness(2.2)",
+          transform: "scale(.75)",
+        },
+      ],
+      [
+        31.25,
+        {
+          filter: "grayscale(1) contrast(.3) brightness(2.2)",
+          transform: "scale(.9)",
+        },
+      ],
+      [
+        33.46,
+        {
+          filter: "grayscale(0) contrast(1) brightness(1)",
+          transform: "scale(1)",
+        },
+      ],
     ],
   ],
   [
@@ -298,7 +327,7 @@ const tracks: Track[] = [
 ];
 
 function chapterAt(t: number) {
-  if (t < 2.17 || t >= 38.55) return 0;
+  if (t < 2.17) return 0;
   if (t < 9.56) return 1;
   if (t < 19.67) return 2;
   if (t < 22.13) return 3;
@@ -306,43 +335,30 @@ function chapterAt(t: number) {
   return 5;
 }
 
-export function useFilmClock(
-  stage: RefObject<HTMLDivElement | null>,
-  scrub: RefObject<HTMLInputElement | null>,
+export function useScrollScenes(
+  stage: RefObject<HTMLElement | null>,
   counter: RefObject<HTMLOutputElement | null>,
 ) {
-  const cursor = useRef(0),
-    playing = useRef(false);
-  const animations = useRef<Animation[]>([]);
-  const [running, setRunning] = useState(false),
-    [chapter, setChapter] = useState(0);
-  const currentChapter = useRef(0);
-  const draw = useCallback(
+  const [chapter, setChapter] = useState(0);
+  const seek = useCallback(
     (time: number) => {
-      const t = (time + duration) % duration;
-      cursor.current = t;
-      for (const a of animations.current) a.currentTime = t * 1000;
-      if (scrub.current) scrub.current.value = String(t);
-      if (counter.current)
-        counter.current.value =
-          Math.max(0, Math.min(100, Math.floor((t - 28) * 12.1)))
-            .toString()
-            .padStart(3, "0") + "%";
-      const next = chapterAt(t);
-      if (next !== currentChapter.current) {
-        currentChapter.current = next;
-        setChapter(next);
-      }
+      const el = stage.current;
+      if (!el || !el.parentElement) return;
+      const rect = el.parentElement.getBoundingClientRect();
+      window.scrollTo({
+        top:
+          window.scrollY +
+          rect.top +
+          (time / end) * (rect.height - el.offsetHeight),
+        behavior: "instant",
+      });
     },
-    [scrub, counter],
+    [stage],
   );
-  const play = useCallback((on: boolean) => {
-    playing.current = on;
-    setRunning(on);
-  }, []);
   useEffect(() => {
-    const el = stage.current;
-    if (!el) return;
+    const el = stage.current,
+      track = el?.parentElement;
+    if (!el || !track) return;
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const items: Animation[] = [];
     for (const [selector, cues] of tracks) {
@@ -359,48 +375,47 @@ export function useFilmClock(
       a.pause();
       items.push(a);
     }
-    animations.current = items;
-    draw(0);
-    play(!media.matches);
-    const preference = () => {
-      if (media.matches) play(false);
-    };
-    media.addEventListener("change", preference);
+    function draw() {
+      if (!el || !track) return;
+      const rect = track.getBoundingClientRect();
+      const progress = Math.max(
+        0,
+        Math.min(1, -rect.top / Math.max(1, rect.height - el.offsetHeight)),
+      );
+      const time = progress * end;
+      const next = chapterAt(time);
+      const frame = media.matches && progress < 1 ? chapters[next].time : time;
+      for (const animation of items) animation.currentTime = frame * 1000;
+      el.style.setProperty("--scroll-progress", String(progress));
+      el.dataset.progress = progress.toFixed(4);
+      if (counter.current)
+        counter.current.value =
+          Math.round(progress * 100)
+            .toString()
+            .padStart(3, "0") + "%";
+      setChapter(next);
+    }
+    let pending = 0;
+    function schedule() {
+      if (!pending)
+        pending = requestAnimationFrame(() => {
+          pending = 0;
+          draw();
+        });
+    }
+    draw();
+    const size = new ResizeObserver(schedule);
+    size.observe(track);
+    size.observe(el);
+    window.addEventListener("scroll", schedule, { passive: true });
+    media.addEventListener("change", schedule);
     return () => {
+      window.removeEventListener("scroll", schedule);
+      media.removeEventListener("change", schedule);
+      size.disconnect();
+      cancelAnimationFrame(pending);
       items.forEach((a) => a.cancel());
-      animations.current = [];
-      media.removeEventListener("change", preference);
     };
-  }, [stage, draw, play]);
-  useEffect(() => {
-    if (!running) return;
-    let frame = 0,
-      last = performance.now();
-    function tick(time: number) {
-      if (!playing.current || document.hidden) return;
-      draw(cursor.current + (time - last) / 1000);
-      last = time;
-      frame = requestAnimationFrame(tick);
-    }
-    function sync() {
-      cancelAnimationFrame(frame);
-      last = performance.now();
-      if (!document.hidden) frame = requestAnimationFrame(tick);
-    }
-    sync();
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      cancelAnimationFrame(frame);
-      document.removeEventListener("visibilitychange", sync);
-    };
-  }, [running, draw]);
-  const seek = useCallback(
-    (t: number) => {
-      play(false);
-      draw(t);
-    },
-    [draw, play],
-  );
-  const toggle = useCallback(() => play(!playing.current), [play]);
-  return { chapter, running, seek, toggle, play };
+  }, [stage, counter]);
+  return { chapter, seek };
 }

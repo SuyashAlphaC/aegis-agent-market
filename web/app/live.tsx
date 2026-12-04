@@ -6,6 +6,7 @@ import {
   Contract,
   FetchRequest,
   JsonRpcProvider,
+  Interface,
   ZeroAddress,
   formatUnits,
   getAddress,
@@ -17,6 +18,7 @@ import {
 import { readAgentProfile, resolveAgentAddress } from "../../services/ens";
 import { readTopic } from "../../services/mirror";
 import type { Deployment, Entry } from "../../services/model";
+import { useLedger } from "./ledger";
 import Console, {
   type AgentProfile,
   type AuditEvent,
@@ -25,7 +27,6 @@ import Console, {
   type WalletPolicy,
 } from "./console";
 
-type Mode = "live" | "replay";
 const marketChain = 296;
 const ensChain = 11155111;
 const assetBase = (process.env.NEXT_PUBLIC_BASE_PATH ?? "").replace(/\/$/, "");
@@ -127,19 +128,6 @@ async function discoverDeployment() {
 
 function networkName(d?: Deployment | null) {
   return d?.mode === "local" ? "Local rehearsal" : "Hedera testnet";
-}
-
-async function recorded() {
-  const data = await publicAsset<ConsoleData>("replay.json");
-  if (
-    data &&
-    (!Array.isArray(data.events) ||
-      !Array.isArray(data.profiles) ||
-      typeof data.network !== "string")
-  ) {
-    throw Error("Replay data is incomplete.");
-  }
-  return data;
 }
 
 function rpc(url: string) {
@@ -347,17 +335,80 @@ async function writePolicy(
   }
 }
 
-type Availability = {
-  deployment: Deployment | null;
-  replay: ConsoleData | null;
-  configError: string;
-  replayError: string;
+const auditLogs = new Interface([
+  "event SpendExecuted(address indexed token,address indexed to,uint256 amount)",
+  "event SpendBlocked(address indexed token,address indexed to,uint256 amount,string reason)",
+  "event JobCreated(uint256 indexed jobId,address indexed buyer,address indexed worker,uint256 amount,uint256 bond,bytes32 criteriaHash,uint64 deadline,address verifier)",
+  "event JobAccepted(uint256 indexed jobId)",
+  "event Delivered(uint256 indexed jobId,bytes32 deliveryHash)",
+  "event Resolved(uint256 indexed jobId,bool verdict,bool timedOut)",
+]);
+const eventNames = {
+  SPEND_EXECUTED: "SpendExecuted",
+  SPEND_BLOCKED: "SpendBlocked",
+  JOB_CREATED: "JobCreated",
+  JOB_ACCEPTED: "JobAccepted",
+  DELIVERED: "Delivered",
+  VERDICT: "Resolved",
 };
-
+async function confirmedAudit(
+  d: Deployment,
+  market: Provider,
+  swaps: Provider,
+  cache: Set<string>,
+) {
+  const entries = await readTopic(d.mirror, d.topic);
+  for (const e of entries) {
+    const identity = [
+      e.chain,
+      e.txId,
+      e.index,
+      e.type,
+      e.payloadHash,
+      e.jobId,
+    ].join("/");
+    if (cache.has(identity)) continue;
+    const onMarket = e.chain === d.market.chain;
+    if (!onMarket && e.chain !== d.swaps.chain)
+      throw Error("Unrecognized audit chain");
+    const spend = e.type.startsWith("SPEND_");
+    if (!spend && !onMarket) throw Error("Escrow event on unexpected chain");
+    const address = spend
+      ? onMarket
+        ? d.market.wallet
+        : d.swaps.wallet
+      : d.market.escrow;
+    const provider = onMarket ? market : swaps;
+    const receipt = await provider.getTransactionReceipt(e.txId);
+    const log =
+      receipt?.status === 1 &&
+      receipt.logs.find(
+        (l) =>
+          l.index === e.index &&
+          l.address.toLowerCase() === address.toLowerCase(),
+      );
+    const decoded = log && auditLogs.parseLog(log);
+    if (
+      !decoded ||
+      decoded.name !== eventNames[e.type] ||
+      (!spend && String(decoded.args.jobId) !== e.jobId) ||
+      (e.type === "VERDICT" && decoded.args.verdict !== e.payload.passed) ||
+      (spend &&
+        (String(decoded.args.amount) !== e.payload.amount ||
+          String(decoded.args.to).toLowerCase() !==
+            String(e.payload.to).toLowerCase()))
+    ) {
+      throw Error("Receipt does not confirm audit sequence " + e.sequence);
+    }
+    cache.add(identity);
+  }
+  return entries;
+}
 export default function LiveConsole() {
-  const [available, setAvailable] = useState<Availability | null>(null);
-  const [mode, setMode] = useState<Mode>("replay"),
-    [live, setLive] = useState<ConsoleData | null>(null);
+  const [deployment, setDeployment] = useState<Deployment | null>(null);
+  const [discovered, setDiscovered] = useState(false);
+  const [configError, setConfigError] = useState("");
+  const [live, setLive] = useState<ConsoleData | null>(null);
   const [busy, setBusy] = useState(false),
     [signing, setSigning] = useState(false),
     [error, setError] = useState("");
@@ -365,42 +416,34 @@ export default function LiveConsole() {
     [initialAgent, setInitialAgent] = useState("");
   const refresh = useRef<() => Promise<void>>(async () => {});
   const ensProvider = useRef<JsonRpcProvider | null>(null);
-
+  const network = useLedger(discovered && deployment?.mode !== "local");
   useEffect(() => {
-    let mounted = true;
-    const query = new URLSearchParams(window.location.search);
-    const desired = query.get("mode");
-    setInitialAgent(query.get("agent")?.trim() ?? "");
-    void Promise.allSettled([recorded(), discoverDeployment()]).then(
-      ([snapshot, manifest]) => {
-        if (!mounted) return;
-        const replay = snapshot.status === "fulfilled" ? snapshot.value : null;
-        const deployment =
-          manifest.status === "fulfilled" ? manifest.value : null;
-        setAvailable({
-          replay,
-          deployment,
-          configError:
-            manifest.status === "rejected" ? reason(manifest.reason) : "",
-          replayError:
-            snapshot.status === "rejected" ? reason(snapshot.reason) : "",
-        });
-        setMode(
-          desired === "live" || (desired !== "replay" && !!deployment)
-            ? "live"
-            : "replay",
-        );
-        setError("");
-      },
+    let active = true;
+    setInitialAgent(
+      new URLSearchParams(window.location.search).get("agent")?.trim() ?? "",
     );
+    discoverDeployment()
+      .then(
+        (d) => {
+          if (active) {
+            setDeployment(d);
+            setConfigError("");
+          }
+        },
+        (err) => {
+          if (active) setConfigError(reason(err));
+        },
+      )
+      .finally(() => {
+        if (active) setDiscovered(true);
+      });
     return () => {
-      mounted = false;
+      active = false;
     };
   }, [attempt]);
-
-  const deployment = available?.deployment;
   useEffect(() => {
-    if (mode !== "live" || !deployment) return;
+    if (!deployment) return;
+    const confirmed = new Set<string>();
     let active = true,
       reading = false,
       lastProfiles = 0;
@@ -417,7 +460,7 @@ export default function LiveConsole() {
       try {
         const [policy, log] = await Promise.allSettled([
           policySnapshot(deployment, market),
-          readTopic(deployment.mirror, deployment.topic),
+          confirmedAudit(deployment, market, ens, confirmed),
         ]);
         if (!active) return;
         if (policy.status === "rejected")
@@ -427,11 +470,10 @@ export default function LiveConsole() {
         if (Date.now() - lastProfiles > 60000) {
           const names = Array.from(
             new Set([
-              ...["buyer", "honest", "rogue"].map(
-                (label) => label + "." + deployment.parent,
-              ),
               ...(log.status === "fulfilled"
-                ? log.value.map((e) => e.agent).filter(Boolean)
+                ? log.value
+                    .map((e) => e.agent)
+                    .filter((name) => name.endsWith("." + deployment.parent))
                 : []),
             ]),
           );
@@ -439,12 +481,10 @@ export default function LiveConsole() {
             names.map((name) => profile(name, deployment, ens)),
           );
           if (!active) return;
-          cachedProfiles = results.map((r, i) =>
+          cachedProfiles = results.flatMap((r, i) =>
             r.status === "fulfilled"
-              ? r.value
-              : (cachedProfiles.find((p) => p.name === names[i]) ?? {
-                  name: names[i],
-                }),
+              ? [r.value]
+              : cachedProfiles.filter((p) => p.name === names[i]),
           );
           const failed = results.filter((r) => r.status === "rejected");
           profileWarning = failed.length
@@ -460,6 +500,7 @@ export default function LiveConsole() {
         if (profileWarning) warnings.push(profileWarning);
         setLive((previous) => ({
           network: networkName(deployment),
+          auditReady: log.status === "fulfilled" || !!previous?.auditReady,
           topic: deployment.topic,
           profiles: cachedProfiles,
           events:
@@ -492,23 +533,11 @@ export default function LiveConsole() {
       market.destroy();
       ens.destroy();
     };
-  }, [deployment, mode]);
-
-  const switchMode = (next: Mode) => {
-    if (signing) return;
-    setMode(next);
-    setError("");
-    setBusy(false);
-    const url = new URL(window.location.href);
-    url.searchParams.set("mode", next);
-    window.history.replaceState(null, "", url);
-  };
+  }, [deployment]);
   const manualRefresh = () => {
-    if (mode === "live" && deployment) void refresh.current();
-    else {
-      setAvailable(null);
-      setAttempt((i) => i + 1);
-    }
+    if (deployment) void refresh.current();
+    else setAttempt((i) => i + 1);
+    if (deployment?.mode !== "local") network.refresh();
   };
   const selectProfile = useCallback(
     async (name: string) => {
@@ -519,7 +548,7 @@ export default function LiveConsole() {
     [deployment],
   );
   async function apply(action: PolicyDraft | "revoke") {
-    if (mode !== "live" || signing || !deployment || !ensProvider.current)
+    if (signing || !deployment || !ensProvider.current)
       throw Error("A live owner wallet is required.");
     setSigning(true);
     try {
@@ -530,79 +559,34 @@ export default function LiveConsole() {
     }
   }
 
-  if (!available)
-    return (
-      <main className="film-stage film-loading">
-        <div className="paper-grid" aria-hidden="true" />
-        <img
-          alt=""
-          className="loading-cortex"
-          src={assetBase + "/visuals/cortex.webp"}
-        />
-        <p role="status">Opening Aegis…</p>
-      </main>
-    );
-  const current = mode === "replay" ? available.replay : live;
-  const missing =
-    mode === "replay" && !current
-      ? available.replayError || "The recorded run is unavailable."
-      : mode === "live" && !deployment
-        ? available.configError ||
-          "Live mode needs a testnet deployment manifest."
-        : "";
+  const data = live ?? {
+    network: networkName(deployment),
+    topic: deployment?.topic ?? "",
+    events: [],
+    profiles: [],
+    policy: null,
+    auditReady: false,
+  };
   return (
-    <>
-      {current ? (
-        <Console
-          key={mode}
-          data={current}
-          initialAgent={initialAgent}
-          source={mode}
-          onPolicy={apply}
-          onSelectProfile={selectProfile}
-          onRefresh={manualRefresh}
-          error={error || available.configError}
-          busy={busy || signing}
-        />
-      ) : (
-        <main className="workspace">
-          <div className="titlebar">
-            <h1>Aegis</h1>
-          </div>
-          {missing || error ? (
-            <>
-              <p role="alert" className="notice error">
-                {missing || error}
-              </p>
-              <button className="refresh-btn" onClick={manualRefresh}>
-                Retry connection
-              </button>
-            </>
-          ) : (
-            <p role="status">
-              Reading wallet, audit records, and ENS profiles from{" "}
-              {networkName(deployment)}…
-            </p>
-          )}
-        </main>
-      )}
-      {((available.replay && mode === "live") ||
-        (deployment && mode === "replay")) && (
-        <div className="workspace mode-switcher">
-          <button
-            type="button"
-            className="refresh-btn"
-            disabled={signing}
-            onClick={() => switchMode(mode === "live" ? "replay" : "live")}
-          >
-            {mode === "live"
-              ? "Open recorded replay"
-              : deployment?.mode === "local"
-                ? "Open local rehearsal"
-                : "Open live testnet"}
-          </button>
-        </div>
-      )}
-    </>
+    <Console
+      data={data}
+      initialAgent={live ? initialAgent : undefined}
+      ledger={network.ledger}
+      showLedger={deployment?.mode !== "local"}
+      deploymentStatus={
+        deployment
+          ? ""
+          : !discovered
+            ? "Checking Aegis deployment…"
+            : configError
+              ? "Aegis deployment configuration unavailable."
+              : "Aegis contracts and ENS profiles have not been connected to this site."
+      }
+      onPolicy={apply}
+      onSelectProfile={selectProfile}
+      onRefresh={manualRefresh}
+      error={error || configError}
+      busy={busy || signing || network.busy}
+    />
   );
 }

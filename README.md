@@ -2,7 +2,7 @@
 
 Aegis lets an owner cap an agent’s spending and lets a buyer recover payment when another agent delivers a false report. The buyer buys one service: net native HBAR transfers for a fixed Hedera account and UTC time window. A worker posts a bond, commits a report, and receives payment only after an independent verifier reproduces the result.
 
-[Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Go directly to the console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Watch the narrated rehearsal](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-demo.mp4) · [Inspect the receipts and reports](web/public/proof.json) · [Public testnet runbook](docs/testnet.md)
+[Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Go directly to the console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Watch the narrated rehearsal](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-demo.mp4) · [Inspect the receipts and reports](docs/rehearsal/proof.json) · [Public testnet runbook](docs/testnet.md)
 
 ## Reproduce the demo
 
@@ -18,7 +18,7 @@ Open **http://127.0.0.1:4242/?mode=live** for the interactive owner workspace. T
 
 To edit the live local policy, connect a browser wallet to `http://127.0.0.1:18545` (chain 31337) and import the **disposable local owner** from the file printed by the demo. Enter `honest.aegis.eth` in the allowlist and save. The console resolves the name on the separate local identity chain (31338), then asks the owner to sign on 31337.
 
-The hosted site opens with a six-chapter animated presentation of the recorded run. Use **Menu** to jump to a chapter, scrub or pause at the lower left, or choose **Open console** for event filters, receipts and agent profiles. Reduced-motion preferences start the presentation paused. The visual reference is Zajno’s *Neurotrace* presentation. Aegis pairs its scene sequence with original illustrations and data from the wallet, audit log and agent registry.
+Scroll down or up on the landing page to move through six scenes. The menu jumps to any chapter, and reduced-motion visitors see still frames. Open the console for the latest Hedera testnet transactions, fees and explorer receipts. The public feed refreshes every 15 seconds while the tab is visible. Aegis wallet limits, audit totals and ENS profiles come from the deployed contracts, HCS topic and resolver. Until a project deployment is connected, these fields show their connection state. The visual reference is Zajno’s *Neurotrace* presentation.
 
 ## What the rehearsal proves
 
