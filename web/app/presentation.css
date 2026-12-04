@@ -903,15 +903,18 @@
   left: 50%;
   top: 50%;
   translate: -50% -50%;
+  display: grid;
+  /* Center the A on the scan hub; let the smaller g extend to its right. */
+  grid-template-columns: max-content 0;
+  align-items: baseline;
   font:
     600 min(73cqh, 61cqw) / 0.78 "DM Sans",
     sans-serif;
-  letter-spacing: -0.11em;
-  padding-right: 0.1em;
+  letter-spacing: normal;
 }
 .end-monogram small {
+  justify-self: start;
   font-size: 0.16em;
-  letter-spacing: -0.08em;
 }
 .radial-label {
   position: absolute;
