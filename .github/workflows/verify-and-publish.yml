@@ -24,6 +24,17 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /aegis-agent-market
+      - name: Check the interactive presentation
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          mkdir -p "$RUNNER_TEMP/site"
+          ln -s "$PWD/web/out" "$RUNNER_TEMP/site/aegis-agent-market"
+          python3 -m http.server 4238 --bind 127.0.0.1 --directory "$RUNNER_TEMP/site" > "$RUNNER_TEMP/aegis-http.log" 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          curl --fail --silent --retry 8 --retry-connrefused http://127.0.0.1:4238/aegis-agent-market/ --output /dev/null
+          node scripts/check-presentation.mjs http://127.0.0.1:4238/aegis-agent-market/
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

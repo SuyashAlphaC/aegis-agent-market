@@ -532,11 +532,14 @@ export default function LiveConsole() {
 
   if (!available)
     return (
-      <main className="workspace">
-        <div className="titlebar">
-          <h1>Aegis</h1>
-        </div>
-        <p role="status">Opening console…</p>
+      <main className="film-stage film-loading">
+        <div className="paper-grid" aria-hidden="true" />
+        <img
+          alt=""
+          className="loading-cortex"
+          src={assetBase + "/visuals/cortex.webp"}
+        />
+        <p role="status">Opening Aegis…</p>
       </main>
     );
   const current = mode === "replay" ? available.replay : live;
@@ -585,7 +588,7 @@ export default function LiveConsole() {
       )}
       {((available.replay && mode === "live") ||
         (deployment && mode === "replay")) && (
-        <div className="workspace">
+        <div className="workspace mode-switcher">
           <button
             type="button"
             className="refresh-btn"

@@ -9,6 +9,8 @@ import {
   type FormEvent,
 } from "react";
 
+import Presentation, { Brand, type WorkspaceView } from "./presentation";
+
 export type PolicyDraft = {
   dailyCap: string;
   perTxMax: string;
@@ -64,7 +66,29 @@ export type ConsoleProps = {
   initialAgent?: string;
 };
 
-type View = "Overview" | "Activity" | "Agents" | "Policy";
+type View = WorkspaceView;
+const anchors: Record<View | "Presentation", string> = {
+  Overview: "console",
+  Activity: "activity",
+  Agents: "agents",
+  Policy: "policy",
+  Presentation: "presentation",
+};
+function locationView(): View | "Presentation" {
+  if (typeof window === "undefined") return "Presentation";
+  const url = new URL(window.location.href);
+  const view = Object.entries(anchors).find(
+    ([, v]) => "#" + v === url.hash,
+  )?.[0] as View | "Presentation" | undefined;
+  return (
+    view ??
+    (url.searchParams.has("agent")
+      ? "Agents"
+      : url.searchParams.has("mode")
+        ? "Overview"
+        : "Presentation")
+  );
+}
 const views: View[] = ["Overview", "Activity", "Agents", "Policy"];
 
 function short(value: string) {
@@ -131,17 +155,18 @@ function eventStyle(event: AuditEvent) {
   };
 }
 
-function Seal() {
+function WalletInstrument() {
   return (
     <div className="seal-art" aria-hidden="true">
       <div className="seal-grid" />
-      <div className="seal-contours">
-        {Array.from({ length: 10 }, (_, i) => (
-          <i
-            key={i}
-            style={{ width: 100 - i * 7 + "%", height: 100 - i * 7 + "%" }}
-          />
-        ))}
+      <div className="instrument-orbit">
+        <i />
+        <img
+          src={
+            (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/visuals/cortex.webp"
+          }
+          alt=""
+        />
       </div>
     </div>
   );
@@ -159,7 +184,7 @@ function WalletSummary({
   const used = policy ? percent(policy.spent, policy.dailyCap) : 0;
   return (
     <section className="wallet-summary" aria-labelledby="wallet-heading">
-      <Seal />
+      <WalletInstrument />
       <div className="wallet-copy">
         <div className="panel-kicker">
           <span className="wallet-icon" aria-hidden="true">
@@ -398,7 +423,21 @@ function Profiles({
               aria-pressed={full && selected?.name === agent.name}
             >
               <span className={"avatar avatar-" + (i % 3)} aria-hidden="true">
-                {agent.name.slice(0, 1).toUpperCase()}
+                {["buyer", "honest", "rogue"].includes(
+                  agent.name.split(".")[0],
+                ) ? (
+                  <img
+                    alt=""
+                    src={
+                      (process.env.NEXT_PUBLIC_BASE_PATH ?? "") +
+                      "/visuals/" +
+                      agent.name.split(".")[0] +
+                      ".webp"
+                    }
+                  />
+                ) : (
+                  agent.name.slice(0, 1).toUpperCase()
+                )}
               </span>
               <span className="profile-name">
                 <strong>{agent.name}</strong>
@@ -661,7 +700,7 @@ export default function Console({
   busy,
   initialAgent,
 }: ConsoleProps) {
-  const [view, setView] = useState<View>("Overview"),
+  const [view, setView] = useState<View | "Presentation">(locationView),
     [profile, setProfile] = useState<AgentProfile | null>(null);
   const [requesting, setRequesting] = useState(false),
     [failure, setFailure] = useState("");
@@ -680,7 +719,7 @@ export default function Console({
   ).length;
   const latest = events[0];
   async function select(name: string) {
-    setView("Agents");
+    navigate("Agents");
     const lookup = ++request.current;
     const existing =
       data.profiles.find((p) => p.name.toLowerCase() === name.toLowerCase()) ??
@@ -705,15 +744,43 @@ export default function Console({
     }
   }
   useEffect(() => {
-    if (initialAgent && deepLink.current !== initialAgent) {
+    if (
+      initialAgent &&
+      deepLink.current !== initialAgent &&
+      (!window.location.hash || window.location.hash === "#agents")
+    ) {
       deepLink.current = initialAgent;
       void select(initialAgent);
     }
   }, [initialAgent, data.profiles, onSelectProfile, source]);
-  function navigate(next: View) {
+  useEffect(() => {
+    const readRoute = () => setView(locationView());
+    window.addEventListener("popstate", readRoute);
+    window.addEventListener("hashchange", readRoute);
+    return () => {
+      window.removeEventListener("popstate", readRoute);
+      window.removeEventListener("hashchange", readRoute);
+    };
+  }, []);
+  function navigate(next: View | "Presentation") {
     setView(next);
-    if (typeof window !== "undefined") window.scrollTo({ top: 0 });
+    const url = new URL(window.location.href);
+    if (url.hash !== "#" + anchors[next]) {
+      url.hash = anchors[next];
+      window.history.pushState(null, "", url);
+    }
+    window.scrollTo({ top: 0 });
   }
+  if (view === "Presentation")
+    return (
+      <Presentation
+        data={data}
+        source={source}
+        open={navigate}
+        profile={select}
+      />
+    );
+
   return (
     <div className="aegis">
       <a className="skip" href="#main">
@@ -721,13 +788,7 @@ export default function Console({
       </a>
       <header className="topbar">
         <div className="bar-inner">
-          <button
-            className="brand"
-            onClick={() => navigate("Overview")}
-            aria-label="Aegis overview"
-          >
-            <b aria-hidden="true">A</b>Aegis
-          </button>
+          <Brand onClick={() => navigate("Presentation")} />
           <nav aria-label="Workspace">
             {views.map((item) => (
               <button
