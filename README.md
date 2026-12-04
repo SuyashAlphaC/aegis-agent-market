@@ -22,6 +22,10 @@ Scroll down or up on the landing page to move through six scenes. The menu jumps
 
 The [narrated fallback](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-demo.mp4) and its [local receipt bundle](docs/rehearsal/proof.json) cover the credential-free rehearsal.
 
+## Paid account reports
+
+Open **Reports** in the workspace to buy or inspect a net-HBAR account report. Each purchase funds a bonded supplier job. The merchant earns its margin after a verified delivery, and the customer can recover payment after a rejected or timed-out job. See the [paid reports runbook](docs/paid-reports.md) for testnet deployment, operator roles, and the credential-free browser test.
+
 ## What the rehearsal proves
 
 | Action | Observed result |
