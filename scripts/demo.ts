@@ -58,7 +58,7 @@ async function main() {
     (f) => cleanups.push(f),
     serving ? 18546 : undefined,
   );
-  const mirror = await mirrorFixture((f) => cleanups.push(f));
+  const mirror = await mirrorFixture((f) => cleanups.push(f), dir);
   const [ownerM, buyer, honest, rogue, verifier] = await Promise.all(
     [0, 1, 2, 3, 4].map((i) => market.getSigner(i)),
   );
@@ -104,6 +104,7 @@ async function main() {
     writer.address,
     serving ? localSite : "https://suyashalphac.github.io/aegis-agent-market/",
     dir,
+    mirror.url,
   );
   const audit = async () => {
     await indexChain(d, "market", market, dir, mirror.publish);
@@ -236,6 +237,7 @@ async function main() {
     }
   };
   const snapshots: ConsoleData = {
+    auditReady: true,
     network: "Local EVM rehearsal",
     topic: "0.0.1 (local)",
     profiles,
@@ -306,9 +308,9 @@ async function main() {
     profiles,
   });
   if (publishReplay) {
-    save("web/public/replay.json", snapshots);
-    cpSync(dir + "/proof.json", "web/public/proof.json");
-    cpSync(dir + "/agents", "web/public/agents", { recursive: true });
+    save("docs/rehearsal/replay.json", snapshots);
+    cpSync(dir + "/proof.json", "docs/rehearsal/proof.json");
+    cpSync(dir + "/agents", "docs/rehearsal/agents", { recursive: true });
   }
   console.log(
     "Verified",

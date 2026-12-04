@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 
+import { LedgerPanel, type Ledger } from "./ledger";
 import Presentation, { Brand, type WorkspaceView } from "./presentation";
 
 export type PolicyDraft = {
@@ -51,11 +52,14 @@ export type ConsoleData = {
   topic: string;
   policy: WalletPolicy | null;
   events: AuditEvent[];
+  auditReady: boolean;
   profiles: AgentProfile[];
 };
 export type ConsoleProps = {
   data: ConsoleData;
-  source: "live" | "replay";
+  ledger: Ledger;
+  showLedger: boolean;
+  deploymentStatus: string;
   onPolicy: (action: PolicyDraft | "revoke") => Promise<void>;
   onSelectProfile: (
     name: string,
@@ -175,11 +179,9 @@ function WalletInstrument() {
 function WalletSummary({
   policy,
   open,
-  source,
 }: {
   policy: WalletPolicy | null;
   open: () => void;
-  source: ConsoleProps["source"];
 }) {
   const used = policy ? percent(policy.spent, policy.dailyCap) : 0;
   return (
@@ -211,7 +213,7 @@ function WalletSummary({
           </div>
         )}
         <button className="dark-btn" onClick={open}>
-          {source === "replay" ? "View recorded policy" : "Manage policy"}
+          Manage policy
         </button>
       </div>
     </section>
@@ -367,17 +369,17 @@ function Profiles({
   open,
   full,
   selected,
+  canResolve = true,
   requesting,
   failure,
-  source,
 }: {
   profiles: AgentProfile[];
   open: (name: string) => void;
   full: boolean;
+  canResolve?: boolean;
   selected: AgentProfile | null;
   requesting: boolean;
   failure: string;
-  source: ConsoleProps["source"];
 }) {
   const [search, setSearch] = useState("");
   const list = full ? profiles : profiles.slice(0, 4);
@@ -391,7 +393,7 @@ function Profiles({
           </h2>
         </div>
       </div>
-      {full && source === "live" && (
+      {full && canResolve && (
         <form
           className="lookup"
           onSubmit={(e) => {
@@ -463,9 +465,7 @@ function Profiles({
           )}
           {selected && (
             <div className="profile-detail">
-              <p className="eyebrow">
-                {source === "replay" ? "Recorded profile" : "Resolved profile"}
-              </p>
+              <p className="eyebrow">Resolved profile</p>
               <h3>{selected.name}</h3>
               <dl className="facts">
                 <dt>Address</dt>
@@ -499,12 +499,10 @@ function localDateInput(seconds: number) {
 
 function PolicyEditor({
   policy,
-  source,
   submit,
   busy,
 }: {
   policy: WalletPolicy;
-  source: ConsoleProps["source"];
   submit: ConsoleProps["onPolicy"];
   busy?: boolean;
 }) {
@@ -515,7 +513,7 @@ function PolicyEditor({
   const [sending, setSending] = useState(false),
     [confirm, setConfirm] = useState(false),
     [feedback, setFeedback] = useState("");
-  const locked = source === "replay" || sending || busy || policy.revoked;
+  const locked = sending || busy || policy.revoked;
   async function send(action: PolicyDraft | "revoke") {
     if (locked) return;
     setSending(true);
@@ -614,14 +612,11 @@ function PolicyEditor({
               Enter one address or ENS name per line. Names resolve when you
               save.
             </p>
-            {source === "live" && !policy.revoked && (
+            {!policy.revoked && (
               <button className="solid-btn">Save policy</button>
             )}
           </fieldset>
         </form>
-        {source === "replay" && (
-          <p className="notice">This recorded policy is read-only.</p>
-        )}
         <p role="status" className="form-feedback">
           {feedback || (sending ? "Waiting for confirmation…" : "")}
         </p>
@@ -647,7 +642,7 @@ function PolicyEditor({
           <dt>Revoked</dt>
           <dd>{policy.revoked ? "Yes" : "No"}</dd>
         </dl>
-        {source === "live" && !policy.revoked && (
+        {!policy.revoked && (
           <div className="revoke">
             {confirm ? (
               <>
@@ -695,12 +690,14 @@ export default function Console({
   onPolicy,
   onSelectProfile,
   onRefresh,
-  source,
   error,
   busy,
   initialAgent,
+  ledger,
+  showLedger,
+  deploymentStatus,
 }: ConsoleProps) {
-  const [view, setView] = useState<View | "Presentation">(locationView),
+  const [view, setView] = useState<View | "Presentation">("Presentation"),
     [profile, setProfile] = useState<AgentProfile | null>(null);
   const [requesting, setRequesting] = useState(false),
     [failure, setFailure] = useState("");
@@ -726,11 +723,7 @@ export default function Console({
       null;
     setProfile(existing);
     setFailure("");
-    setRequesting(source === "live");
-    if (source === "replay") {
-      if (!existing) setFailure("No recorded profile for " + name + ".");
-      return;
-    }
+    setRequesting(true);
     try {
       const result = await onSelectProfile(name);
       if (lookup === request.current && result) setProfile(result);
@@ -746,15 +739,17 @@ export default function Console({
   useEffect(() => {
     if (
       initialAgent &&
+      data.topic &&
       deepLink.current !== initialAgent &&
       (!window.location.hash || window.location.hash === "#agents")
     ) {
       deepLink.current = initialAgent;
       void select(initialAgent);
     }
-  }, [initialAgent, data.profiles, onSelectProfile, source]);
+  }, [initialAgent, data.profiles, onSelectProfile, data.topic]);
   useEffect(() => {
     const readRoute = () => setView(locationView());
+    readRoute();
     window.addEventListener("popstate", readRoute);
     window.addEventListener("hashchange", readRoute);
     return () => {
@@ -775,7 +770,7 @@ export default function Console({
     return (
       <Presentation
         data={data}
-        source={source}
+        ledger={ledger}
         open={navigate}
         profile={select}
       />
@@ -815,8 +810,8 @@ export default function Console({
             <h1>{viewTitles[view]}</h1>
           </div>
           <div className="source-actions">
-            <span className={"source-tag " + source}>
-              {source === "replay" ? "Recorded replay" : "Live feed"}
+            <span className="source-tag live">
+              {data.network === "Local rehearsal" ? "Local chain" : "Testnet"}
             </span>
             <button
               className="refresh-btn"
@@ -833,19 +828,26 @@ export default function Console({
             {error}
           </p>
         )}
+        {deploymentStatus && <p className="notice">{deploymentStatus}</p>}
+        {showLedger && (view === "Overview" || view === "Activity") && (
+          <LedgerPanel
+            ledger={ledger}
+            full={view === "Activity"}
+            open={() => navigate("Activity")}
+          />
+        )}
         {view === "Overview" && (
           <>
             <div className="overview-grid">
               <WalletSummary
                 policy={data.policy}
                 open={() => navigate("Policy")}
-                source={source}
               />
               <section className="surface outcomes">
                 <div className="section-head">
                   <div>
                     <p className="eyebrow">Audit summary</p>
-                    <h2>Recorded outcomes</h2>
+                    <h2>Aegis outcomes</h2>
                   </div>
                 </div>
                 <dl className="outcome-list">
@@ -854,21 +856,21 @@ export default function Console({
                       <i className="out-dot ok" />
                       Verified jobs
                     </dt>
-                    <dd>{verified}</dd>
+                    <dd>{data.auditReady ? verified : "—"}</dd>
                   </div>
                   <div>
                     <dt>
                       <i className="out-dot blocked" />
                       Blocked spends
                     </dt>
-                    <dd>{blocked}</dd>
+                    <dd>{data.auditReady ? blocked : "—"}</dd>
                   </div>
                   <div>
                     <dt>
                       <i className="out-dot slashed" />
                       Slashed bonds
                     </dt>
-                    <dd>{slashed}</dd>
+                    <dd>{data.auditReady ? slashed : "—"}</dd>
                   </div>
                 </dl>
               </section>
@@ -886,7 +888,6 @@ export default function Console({
                 open={select}
                 requesting={false}
                 failure=""
-                source={source}
               />
             </div>
           </>
@@ -903,18 +904,17 @@ export default function Console({
           <Profiles
             profiles={data.profiles}
             full
+            canResolve={!!data.topic}
             selected={profile}
             open={select}
             requesting={requesting}
             failure={failure}
-            source={source}
           />
         )}
         {view === "Policy" &&
           (data.policy ? (
             <PolicyEditor
               key={[
-                source,
                 data.policy.address,
                 data.policy.dailyCap,
                 data.policy.perTxMax,
@@ -923,7 +923,6 @@ export default function Console({
                 data.policy.revoked,
               ].join("|")}
               policy={data.policy}
-              source={source}
               submit={onPolicy}
               busy={busy}
             />
@@ -934,16 +933,7 @@ export default function Console({
           <span>
             Audit topic <strong>{data.topic || "Unavailable"}</strong>
           </span>
-          {source === "replay" && (
-            <a
-              href={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/proof.json"}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open receipt bundle
-            </a>
-          )}
-          {source === "live" && data.network === "Hedera testnet" && (
+          {data.topic && data.network === "Hedera testnet" && (
             <a
               href={
                 "https://hashscan.io/testnet/topic/" +

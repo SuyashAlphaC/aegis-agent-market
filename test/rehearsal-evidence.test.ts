@@ -16,9 +16,9 @@ import { canonical, digest, reputation, type Entry } from "../services/model";
 const load = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 test("published rehearsal links every audit record to a mined contract event and reproduces the committed reports", async () => {
   const { entries, receipts, verdicts, contracts } = load(
-    "web/public/proof.json",
+    "docs/rehearsal/proof.json",
   );
-  const replay = load("web/public/replay.json");
+  const replay = load("docs/rehearsal/replay.json");
   const wallet = new Interface(artifact("PolicyWallet").abi);
   const escrow = new Interface(artifact("JobEscrow").abi);
   const names = {
@@ -73,7 +73,7 @@ test("published rehearsal links every audit record to a mined contract event and
 });
 
 test("all six HCS message types fit a single signed Hiero topic transaction", async () => {
-  const { entries } = load("web/public/proof.json") as { entries: Entry[] };
+  const { entries } = load("docs/rehearsal/proof.json") as { entries: Entry[] };
   const signer = PrivateKey.generateED25519();
   const account = AccountId.fromString("0.0.1001");
   for (const { sequence, timestamp, ...message } of entries) {

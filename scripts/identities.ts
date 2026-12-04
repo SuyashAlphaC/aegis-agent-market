@@ -9,12 +9,13 @@ export async function registerFleet(
   writer: string,
   site: string,
   dir: string,
+  descriptorSite = site,
 ) {
   for (const label of ["buyer", "honest", "rogue"] as const) {
     const name = label + "." + d.parent;
     const endpoint = new URL(
       "agents/" + label + ".json",
-      site.endsWith("/") ? site : site + "/",
+      descriptorSite.endsWith("/") ? descriptorSite : descriptorSite + "/",
     ).href;
     const capability =
       label === "buyer"

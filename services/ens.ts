@@ -125,6 +125,18 @@ async function mined(tx: Promise<TransactionResponse>) {
   return receipt.hash;
 }
 
+export async function readEnsParent(provider: Provider, parent: string) {
+  await onSepolia(provider);
+  const label = parentLabel(parent);
+  const eth = new Contract(SEPOLIA.ethRegistry, registryAbi, provider);
+  const state = await eth.getState(id(label));
+  return {
+    label,
+    active: state.status === 2n,
+    owner: getAddress(state.latestOwner),
+  };
+}
+
 /** Set up a managed subtree under a Sepolia name already owned by the registrar. */
 export async function ensureEnsNamespace(
   signer: Signer,
@@ -132,11 +144,11 @@ export async function ensureEnsNamespace(
 ): Promise<EnsConfig> {
   const provider = await onSepolia(signer.provider);
   const owner = getAddress(await signer.getAddress());
-  const label = parentLabel(parent);
+  const state = await readEnsParent(provider, parent);
+  const label = state.label;
   parent = label + ".eth";
   const eth = new Contract(SEPOLIA.ethRegistry, registryAbi, signer);
-  const state = await eth.getState(id(label));
-  if (state.status !== 2n || state.latestOwner !== owner)
+  if (!state.active || state.owner !== owner)
     throw new Error(
       "Registrar must own the active Sepolia ENSv2 parent " + parent,
     );

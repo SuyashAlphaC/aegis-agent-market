@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { createServer as createNetServer } from "node:net";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { JsonRpcProvider } from "ethers";
 import { eventKey, type Entry, type Message } from "../services/model";
@@ -74,7 +74,10 @@ export async function localChain(
   }
   throw Error("Local RPC did not start");
 }
-export async function mirrorFixture(stop: (fn: () => void) => void) {
+export async function mirrorFixture(
+  stop: (fn: () => void) => void,
+  dir: string,
+) {
   const rows: Entry[] = [];
   const seen = new Set<string>();
   const capture = readFileSync("fixtures/transfers.json", "utf8");
@@ -96,6 +99,11 @@ export async function mirrorFixture(stop: (fn: () => void) => void) {
         consensus_timestamp: timestamp,
       }));
       res.end(JSON.stringify({ messages, links: { next: null } }));
+    } else if (
+      /^\/agents\/(buyer|honest|rogue)\.json$/.test(url.pathname) &&
+      existsSync(dir + url.pathname)
+    ) {
+      res.end(readFileSync(dir + url.pathname));
     } else {
       res.statusCode = 404;
       res.end(JSON.stringify({ error: "No recorded response for this query" }));

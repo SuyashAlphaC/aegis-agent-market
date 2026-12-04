@@ -3,9 +3,10 @@
 Use the repository root for every command. The market runs on chain 296, and ENSv2 and the Uniswap swap run on chain 11155111. The signers never bridge funds. A single operator directory stores criteria, deliveries, planning decisions, confirmed deployment transactions and the HCS outbox. Give buyer, worker and verifier processes access to the shared evidence directory when running them separately.
 
 1. Install Node 24, Foundry and `flock`, then run `npm ci` and `npm run contracts`.
-2. Copy `.env.example` to `.env`. Create distinct test-only ECDSA accounts for the owner, buyer, two workers and verifier. The owner needs enough HBAR and Sepolia ETH to deploy and fund both wallets. The buyer needs gas on both networks. Each worker needs its bond and Hedera gas. The verifier needs Hedera gas. The HCS operator needs a funded account and a matching ED25519 or ECDSA key. A separate ENS writer needs Sepolia gas. Fund and activate the Hedera EVM aliases before use.
+2. Run `npm run testnet:prepare`. On first use it creates a private, mode-0600 `.env` with distinct test-only keys and prints public addresses to `.aegis/testnet/funding.json`. Running it again preserves existing keys. For an operator who already has funded keys, populate `.env` from `.env.example` first. The owner needs enough HBAR and Sepolia ETH to deploy and fund both wallets. The buyer needs gas on both networks. Each worker needs its bond and Hedera gas. The verifier needs Hedera gas. The HCS operator needs a funded account and a matching ED25519 or ECDSA key. A separate ENS writer needs Sepolia gas. Fund and activate the Hedera EVM aliases before use. The operator’s activated Hedera account number goes in `HCS_OPERATOR_ID`. [Hedera testnet faucet](https://portal.hedera.com/faucet) · [Sepolia faucet directory](https://ethereum.org/developers/docs/networks/#sepolia)
 3. Provide an active Sepolia ENSv2 parent owned by the owner key. Set `SITE_URL` to the public console URL, including the repository path. Choose a deployed Sepolia output token with an active native-input v4 route. Set the Uniswap API key. Enable Gemini by supplying its API key and a model ID available to that project. [ENS setup](ens.md) · [Uniswap supported chains](https://developers.uniswap.org/docs/trading/swapping-api/supported-chains)
-4. Run setup and inspect the generated addresses. The two initial funding amounts default to 25 HBAR and 0.005 Sepolia ETH. The deployment journal binds its signed transactions to the originating chain history and reuses them on restart. Store the operator directory with the deployment. New journals represent new deployments.
+4. Run `npm run testnet:status`. It queries both networks, checks signer balances, operator activation, Sepolia ENS ownership and output-token bytecode, then writes `.aegis/testnet/readiness.json`. The default `aegis-agent-market.eth` is a proposed label. The default Sepolia output token is Circle USDC. A Trading API quote determines whether v4 liquidity is available. [Circle token addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses) · [ENSv2 registration](https://docs.ens.domains/ensv2/tutorial-app-developers/)
+5. Run setup and inspect the generated addresses. The two initial funding amounts default to 25 HBAR and 0.005 Sepolia ETH. The deployment journal binds its signed transactions to the originating chain history and reuses them on restart. Store the operator directory with the deployment. New journals represent new deployments.
 
 ```sh
 npm run aegis -- init
@@ -15,6 +16,8 @@ npm run verify:contracts
 ```
 
 `.aegis/testnet/deployment.json` contains the actual factory, wallet, escrow, topic and ENS contract addresses. `web/public/live.json` is its browser-facing deployment manifest. The export takes public RPC URLs explicitly. Private RPCs, API keys and evidence journals belong in the operator environment. After inspecting the verification requests, use the submission command in [the explorer verification guide](verification.md).
+
+The hosted console reads network-wide transactions directly from the public Hedera Mirror Node before project deployment. Export and publish the confirmed deployment to activate Aegis-specific wallet state, verified audit receipts and ENS profiles.
 
 ## Drive the market
 
