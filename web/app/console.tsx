@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   Fragment,
   useEffect,
@@ -794,6 +795,7 @@ export default function Console({
                 {item}
               </button>
             ))}
+            <Link className="reports-nav-link" href="/reports/">Reports</Link>
           </nav>
           <div className="network-tag">
             <span className="network-glyph" aria-hidden="true">
