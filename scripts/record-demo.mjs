@@ -95,7 +95,7 @@ function excerpt(title, sections) {
     )
     .join("");
   return (
-    '<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#f3f4ec;color:#1c3529;font:20px Arial,sans-serif}header{background:#122d23;color:#f7fae9;padding:22px 48px;font-size:22px}main{padding:48px}label{font:16px monospace;letter-spacing:1px;color:#496048}h1{font:52px Georgia;margin:8px 0 28px}article{display:flex;gap:22px}section{min-width:0;flex:1;background:#fcfcf6;border:1px solid #bbc7b8;padding:24px;border-radius:6px}h2{font:26px Georgia;margin:0 0 16px}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.58 monospace}footer{margin-top:16px;font:15px monospace;color:#4e6552}</style><header>Aegis · Local rehearsal evidence</header><main><label>WEB/PUBLIC/PROOF.JSON</label><h1>' +
+    '<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box}body{margin:0;background:#cfcdcb;color:#1c3529;font:20px Arial,sans-serif}header{background:#122d23;color:#f7fae9;padding:22px 48px;font-size:22px}main{padding:48px}label{font:16px monospace;letter-spacing:1px;color:#496048}h1{font:52px Georgia;margin:8px 0 28px}article{display:flex;gap:22px}section{min-width:0;flex:1;background:#efedeb;border:1px solid #bbc7b8;padding:24px;border-radius:6px}h2{font:26px Georgia;margin:0 0 16px}pre{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:17px/1.58 monospace}footer{margin-top:16px;font:15px monospace;color:#4e6552}</style><header>Aegis · Local rehearsal evidence</header><main><label>WEB/PUBLIC/PROOF.JSON</label><h1>' +
     escape(title) +
     "</h1><article>" +
     sectionsHtml +
@@ -214,7 +214,10 @@ try {
     await target.click();
     await page.locator(".event-evidence").scrollIntoViewIfNeeded();
   }
-  await overview();
+  await page.goto(url("?mode=replay#presentation"));
+  await page
+    .getByRole("button", { name: "Open console", exact: true })
+    .waitFor();
   const marks = [];
   async function scene(i, action) {
     console.log("Recording scene", i + 1);
@@ -226,6 +229,10 @@ try {
     );
   }
   await scene(0, async () => {
+    await pause(Math.min(7200, times[0] * 620));
+    await page
+      .getByRole("button", { name: "Open console", exact: true })
+      .click();
     await page.locator(".outcome-list").waitFor();
   });
   await scene(1, async () => {
