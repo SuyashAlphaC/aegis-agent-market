@@ -1,0 +1,15 @@
+{
+  "id": "2",
+  "expected": {
+    "criteriaHash": "0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd",
+    "transactions": 2,
+    "netTinybar": "-1112568"
+  },
+  "actual": {
+    "criteriaHash": "0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd",
+    "transactions": 2,
+    "netTinybar": "698887432"
+  },
+  "passed": false,
+  "transaction": "0x91f9824e9a1846c56ed1283f8026dd68908f7e09945b1acebd3d4563e97868eb"
+}

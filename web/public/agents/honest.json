@@ -1,0 +1,12 @@
+{
+  "name": "honest.aegis-agent-market.eth",
+  "address": "0xc2965376D3496E400C07c012f2aD795cBD12694A",
+  "capability": "Hedera net HBAR transfer report",
+  "price": "5 HBAR",
+  "chain": 296,
+  "escrow": "0x566134380bF8d79bA9BBad31Ab17876f87ED6214",
+  "criteria": "hedera-net-hbar/v1",
+  "settlement": "native",
+  "bondBps": 2000,
+  "endpoint": "https://suyashalphac.github.io/aegis-agent-market/agents/honest.json"
+}

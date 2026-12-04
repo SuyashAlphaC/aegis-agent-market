@@ -93,14 +93,39 @@ async function transact(
         ]),
       ),
     );
-    const gasPrice = BigInt(await net.provider.send("eth_gasPrice", []));
+    // Sepolia's state creation cost can exceed the fixed Hedera gas allowance.
+    let gasLimit = request.gasLimit;
+    let fees: TransactionRequest;
+    if (net.chain === 11155111) {
+      const [estimate, prices] = await Promise.all([
+        net.provider.estimateGas({
+          ...request,
+          from: net.owner,
+          gasLimit: undefined,
+        }),
+        net.provider.getFeeData(),
+      ]);
+      gasLimit = estimate + estimate / 10n;
+      if (prices.maxFeePerGas === null || prices.maxPriorityFeePerGas === null)
+        throw Error("Sepolia fee estimate unavailable");
+      fees = {
+        type: 2,
+        maxFeePerGas: prices.maxFeePerGas,
+        maxPriorityFeePerGas: prices.maxPriorityFeePerGas,
+      };
+    } else {
+      fees = {
+        type: 0,
+        gasPrice: BigInt(await net.provider.send("eth_gasPrice", [])),
+      };
+    }
     const signed = await net.signer.signTransaction({
       ...request,
+      gasLimit,
       from: net.owner,
       nonce,
-      gasPrice,
+      ...fees,
       chainId: net.chain,
-      type: 0,
     });
     raw = checkpoint(file, { raw: signed }).raw;
   }
