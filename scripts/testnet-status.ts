@@ -87,7 +87,10 @@ async function main() {
             "Fund " +
               role +
               " on Hedera testnet for " +
-              (minimum ? formatEther(minimum) + " HBAR plus gas." : "gas."),
+              (minimum ? formatEther(minimum) + " HBAR plus gas" : "gas") +
+              (role === "HONEST" || role === "ROGUE"
+                ? " before its next bonded job."
+                : "."),
           );
       }
       if (["OWNER", "BUYER", "ENS_WRITER"].includes(role)) {

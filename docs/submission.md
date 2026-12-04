@@ -12,6 +12,8 @@ ETHGlobal lists **Sunday, December 6, 2026 at 17:00 UTC (22:30 IST)** as the pro
 
 Sourcify returned exact creation and runtime matches for all five contracts. [Hedera escrow](https://sourcify.dev/server/v2/contract/296/0x566134380bF8d79bA9BBad31Ab17876f87ED6214) · [Hedera factory](https://sourcify.dev/server/v2/contract/296/0xD621f34acCFAC7400Fe9E8f9B0b6b267c9Bd0E63) · [Hedera wallet](https://sourcify.dev/server/v2/contract/296/0x43c5d790Cd623436010eC6A8c79b076C73e02E6c) · [Sepolia factory](https://sourcify.dev/server/v2/contract/11155111/0x441b375F21e2e35Ad2F2359729f2D8856EA7582D) · [Sepolia wallet](https://sourcify.dev/server/v2/contract/11155111/0xA654BB8CDfE8854344A4C5a0f3c6bb1a7750C59a)
 
+The live run, narrated public demo and machine-readable evidence are ready for judging. [Public testnet video](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-testnet.mp4) · [Decoded HCS records, transaction receipts, ENS records and planner decisions](testnet-run.json)
+
 Use the official prize page and select the eligible from-scratch tracks when submitting. [Prize requirements](https://ethglobal.com/events/agenticmarkets/prizes)
 
 ## Demo and handoff
@@ -20,4 +22,4 @@ Run the interactive local rehearsal to demonstrate Aegis market activity, or ope
 
 [Hosted console](https://suyashalphac.github.io/aegis-agent-market/) · [Fallback recording](aegis-demo.mp4) · [Receipt bundle](rehearsal/proof.json) · [Public deployment](testnet.md) · [Developer feedback](../FEEDBACK.md)
 
-The participant submits the Uniswap feedback form, chooses the prize tracks and submits the project through ETHGlobal. The delivered bond uses native HBAR. Bitcoin collateral was outside the implemented scope.
+Submit the [Uniswap developer feedback form](https://developers.uniswap.org/hackathon-feedback) with the [repository feedback link](https://github.com/SuyashAlphaC/aegis-agent-market/blob/main/FEEDBACK.md). Submit the project and demo video through the Hacker Dashboard and select the Hedera, ENS and Uniswap partner prizes. [Official submission instructions](https://ethglobal.com/events/agenticmarkets/info/details). The delivered bond uses native HBAR. Bitcoin collateral was outside the implemented scope.
