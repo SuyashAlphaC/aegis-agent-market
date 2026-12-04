@@ -1,5 +1,5 @@
 // Read-only checks for the public operator's own accounts. This command never signs.
-import { writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, writeFileSync, mkdirSync } from "node:fs";
 import {
   formatEther,
   parseEther,
@@ -12,6 +12,8 @@ import {
 import { PrivateKey } from "@hiero-ledger/sdk";
 import { readEnsParent } from "../services/ens";
 import { publicMirror } from "../services/mirror";
+import { read } from "../services/chain";
+import type { Deployment } from "../services/model";
 
 async function main() {
   const blockers: string[] = [],
@@ -28,6 +30,21 @@ async function main() {
   const swaps = new JsonRpcProvider(swapRpc, 11155111, { batchMaxCount: 1 });
   try {
     await Promise.all([market.getNetwork(), swaps.getNetwork()]);
+    const manifest = ".aegis/testnet/deployment.json";
+    const deployment = existsSync(manifest)
+      ? read<Deployment>(manifest)
+      : undefined;
+    const deployed =
+      deployment?.mode === "testnet" &&
+      deployment.market.chain === 296 &&
+      deployment.swaps.chain === 11155111 &&
+      [deployment.market.wallet, deployment.swaps.wallet].every(isAddress) &&
+      (
+        await Promise.all([
+          market.getCode(deployment.market.wallet),
+          swaps.getCode(deployment.swaps.wallet),
+        ])
+      ).every((code) => code !== "0x");
     const checked = new Date().toISOString();
     const balances: Record<
       string,
@@ -60,7 +77,7 @@ async function main() {
         const value = await market.getBalance(address);
         entry.hbar = formatEther(value);
         const minimum =
-          role === "OWNER"
+          role === "OWNER" && !(deployed && deployment?.owner === address)
             ? parseEther(process.env.MARKET_FUND_HBAR || "25")
             : role === "HONEST" || role === "ROGUE"
               ? parseEther("1")
@@ -77,7 +94,7 @@ async function main() {
         const value = await swaps.getBalance(address);
         entry.eth = formatEther(value);
         const minimum =
-          role === "OWNER"
+          role === "OWNER" && !(deployed && deployment?.owner === address)
             ? parseEther(process.env.SWAP_FUND_ETH || "0.005")
             : 0n;
         if (value <= minimum)
@@ -146,6 +163,7 @@ async function main() {
       marketTasks.push("Set UNISWAP_API_KEY for the swap quote and execution.");
     const report = {
       checked,
+      deployed: Boolean(deployed),
       chains: { hedera: 296, sepolia: 11155111 },
       balances,
       operatorId,

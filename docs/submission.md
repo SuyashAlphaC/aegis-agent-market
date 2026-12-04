@@ -2,12 +2,15 @@
 
 ETHGlobal lists **Sunday, December 6, 2026 at 17:00 UTC (22:30 IST)** as the project deadline. The event continues through judging after submissions close. A solo team can participate. [Participant guide](https://ethglobal.com/events/agenticmarkets/info/start)
 
-| Track | Implementation and evidence | Public proof still required |
+## Public testnet run
+
+| Track | What ran | Evidence |
 | --- | --- | --- |
-| Hedera · Smartest DeFi Agent | Buyer decides whether to fund a bonded market job from price, reputation and policy budget. Gemini planner and a typed Agent Kit tool drive the contract call. The verifier recomputes a real Mirror query. HCS records actions and verdicts. | Show the configured AI making and executing a decision on Hedera testnet. Include the HCS topic, contract addresses and transaction links in the pitch. |
-| ENS · AI agents with ENSv2 | Registered subnames, lookup by name in policy setup, agent-controlled identities and a delegated reputation cache. The implementation passed against a private fork of deployed Sepolia ENSv2. | Register under the project’s public Sepolia parent. Publish the live manifest so judges can resolve the records themselves. The local rehearsal alone does not satisfy the public demo requirement. |
-| Uniswap · Build with Uniswap | v4 native-input quote, calldata construction, wallet authorization and actual token balance checks. A fixed-rate router exercises settlement locally. The repo includes feedback and tests. | Add an API-backed Sepolia transaction, complete the developer feedback form and include its requested repo links. |
-| Tachi | The original spec lists a Bitcoin Signet bond receipt as the first scope cut. The delivered bond is native HBAR. | No Tachi integration or prize claim. |
+| Hedera | Gemini 3.1 Flash-Lite recommended both purchases. A Hedera Agent Kit tool submitted them through the policy wallet. The verifier repeated the committed Mirror Node query, released 6 HBAR to the honest worker and refunded 6 HBAR to the buyer wallet for the false report. An off-list payment was blocked. | [Honest settlement](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x86c7a3bdc7d1e502fb0aa560de1e651231db968d3f8be5812d67bd05f713bfdd) · [Rogue settlement](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x91f9824e9a1846c56ed1283f8026dd68908f7e09945b1acebd3d4563e97868eb) · [Policy rejection](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x4e7c0c65d6d3a4f53067c40f49bba6b3a0dd8648fe12c803490287a4dd7328e4) |
+| ENS | `buyer`, `honest` and `rogue` own Sepolia ENSv2 subnames under `aegis-agent-market.eth`. Their records include address, capability, price and endpoint. A delegated writer updates their reputation from HCS. | [Public deployment addresses](../web/public/live.json) · [ENS resolver](https://sepolia.etherscan.io/address/0x51d1491254fdAe2092F136eb36457B530Bb02fd7) · [HCS topic 0.0.11727047](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727047/messages?limit=100&order=asc) |
+| Uniswap | The owner approved the API’s v4 quote. The buyer spent 0.001 Sepolia ETH through the policy wallet and received 47.103512 test USDC. | [Owner approval](https://sepolia.etherscan.io/tx/0xe327a437c4085b905b1252b35489f2456b506563d0df2e4cb3885dcf94c767ae) · [Swap](https://sepolia.etherscan.io/tx/0x8b1377d8e0dcd23aaecb989592603de507c53781b5c6ed89c309c6e99801b908) · [Developer feedback](../FEEDBACK.md) |
+
+Sourcify returned exact creation and runtime matches for all five contracts. [Hedera escrow](https://sourcify.dev/server/v2/contract/296/0x566134380bF8d79bA9BBad31Ab17876f87ED6214) · [Hedera factory](https://sourcify.dev/server/v2/contract/296/0xD621f34acCFAC7400Fe9E8f9B0b6b267c9Bd0E63) · [Hedera wallet](https://sourcify.dev/server/v2/contract/296/0x43c5d790Cd623436010eC6A8c79b076C73e02E6c) · [Sepolia factory](https://sourcify.dev/server/v2/contract/11155111/0x441b375F21e2e35Ad2F2359729f2D8856EA7582D) · [Sepolia wallet](https://sourcify.dev/server/v2/contract/11155111/0xA654BB8CDfE8854344A4C5a0f3c6bb1a7750C59a)
 
 Use the official prize page and select the eligible from-scratch tracks when submitting. [Prize requirements](https://ethglobal.com/events/agenticmarkets/prizes)
 
@@ -17,4 +20,4 @@ Run the interactive local rehearsal to demonstrate Aegis market activity, or ope
 
 [Hosted console](https://suyashalphac.github.io/aegis-agent-market/) · [Fallback recording](aegis-demo.mp4) · [Receipt bundle](rehearsal/proof.json) · [Public deployment](testnet.md) · [Developer feedback](../FEEDBACK.md)
 
-Credentialed testnet deployment, explorer confirmation, the feedback form, prize selections and final submission remain participant-controlled. The rehearsal video demonstrates local operation. Replace or supplement it with public-chain evidence for prize judging.
+The participant submits the Uniswap feedback form, chooses the prize tracks and submits the project through ETHGlobal. The delivered bond uses native HBAR. Bitcoin collateral was outside the implemented scope.

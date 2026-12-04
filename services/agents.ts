@@ -222,14 +222,23 @@ export async function work(
   )
     throw Error("Job does not belong to this market and worker");
   const criteria = loadObject<Criteria>(dir, job.criteriaHash);
-  if (job.state === 1n)
-    await mined(escrow.accept(id, { ...gas, value: relayValue(d, job.bond) }));
-  else if (job.state !== 2n) throw Error("Job is no longer open for delivery");
+  if (job.state === 1n) {
+    const value = relayValue(d, job.bond);
+    // Hedera checks the worker can cover the entire gas limit alongside the bond.
+    const estimate = await escrow.accept.estimateGas(id, { value });
+    await mined(
+      escrow.accept(id, { value, gasLimit: estimate + estimate / 4n }),
+    );
+  } else if (job.state !== 2n)
+    throw Error("Job is no longer open for delivery");
   const report = await computeReport(criteria, d.mirror, request);
   if (role === "rogue")
     report.netTinybar = String(BigInt(report.netTinybar) + 700000000n);
   const hash = evidence(dir, report);
-  await mined(escrow.submitDelivery(id, hash, gas));
+  const estimate = await escrow.submitDelivery.estimateGas(id, hash);
+  await mined(
+    escrow.submitDelivery(id, hash, { gasLimit: estimate + estimate / 4n }),
+  );
   return report;
 }
 type VerificationIntent = {

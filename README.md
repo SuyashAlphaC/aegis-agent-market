@@ -2,7 +2,7 @@
 
 Aegis lets an owner cap an agent’s spending and lets a buyer recover payment when another agent delivers a false report. The buyer buys one service: net native HBAR transfers for a fixed Hedera account and UTC time window. A worker posts a bond, commits a report, and receives payment only after an independent verifier reproduces the result.
 
-[Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Go directly to the console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Watch the narrated rehearsal](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-demo.mp4) · [Inspect the receipts and reports](docs/rehearsal/proof.json) · [Public testnet runbook](docs/testnet.md)
+[Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Go directly to the console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Public transaction evidence](docs/submission.md) · [Watch the narrated rehearsal](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-demo.mp4) · [Inspect the receipts and reports](docs/rehearsal/proof.json) · [Public testnet runbook](docs/testnet.md)
 
 ## Reproduce the demo
 
@@ -30,7 +30,7 @@ Scroll down or up on the landing page to move through six scenes. The menu jumps
 | Read the audit and resolve both workers | Twelve unique entries cover the jobs, their payments, the block and the swap. The honest worker moves from 50 to 67. The rogue worker drops to 20. |
 | Execute an approved swap on the second chain | The same wallet bytecode spends 0.001 test ETH and measures 2 units of local fixture LUSD arriving in the wallet. |
 
-Transactions, balance assertions, report hashing, dual-chain wallet enforcement, resolver record writes, and browser owner signatures execute locally. The transfer fixture is a captured **public Hedera testnet REST response**. The local HCS transport, ENS rehearsal contracts, deterministic planner and fixed-rate router make a fresh run possible without credentials. A separate fork test exercises deployed Sepolia ENSv2 contracts. Public Aegis contract addresses, an Aegis HCS topic, and a public API-backed swap receipt are pending a funded operator run. [Captured response](fixtures/transfers.json) · [ENS fork check](docs/ens.md)
+Transactions, balance assertions, report hashing, dual-chain wallet enforcement, resolver record writes, and browser owner signatures execute locally. The transfer fixture is a captured **public Hedera testnet REST response**. The local HCS transport, ENS rehearsal contracts, deterministic planner and fixed-rate router make a fresh run possible without credentials. A separate fork test exercises deployed Sepolia ENSv2 contracts. The public testnet run settled both jobs on Hedera and executed a Uniswap v4 swap on Sepolia. [Captured response](fixtures/transfers.json) · [ENS fork check](docs/ens.md)
 
 ## Architecture
 

@@ -57,12 +57,15 @@ export async function mined(tx: Promise<ContractTransactionResponse>) {
   return receipt;
 }
 export async function provider(url: string, expected: number) {
-  const p = new JsonRpcProvider(url, undefined, {
+  // These are fixed RPC endpoints. Check the remote chain before using the
+  // pinned network so receipt polling has no outstanding network detection on exit.
+  const p = new JsonRpcProvider(url, expected, {
     cacheTimeout: -1,
     batchMaxCount: 1,
+    staticNetwork: true,
   });
-  p.pollingInterval = 350;
-  if ((await p.getNetwork()).chainId !== BigInt(expected)) {
+  p.pollingInterval = expected === 296 || expected === 11155111 ? 1500 : 350;
+  if (BigInt(await p.send("eth_chainId", [])) !== BigInt(expected)) {
     p.destroy();
     throw Error("Unexpected RPC chain; expected " + expected);
   }

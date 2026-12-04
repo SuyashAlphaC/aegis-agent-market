@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "mode": "testnet",
+  "parent": "aegis-agent-market.eth",
+  "topic": "0.0.11727047",
+  "mirror": "https://testnet.mirrornode.hedera.com",
+  "ens": {
+    "parent": "aegis-agent-market.eth",
+    "registry": "0xf1C88A70F2443A377f6EF8D153AEafFE0279912C",
+    "resolver": "0x51d1491254fdAe2092F136eb36457B530Bb02fd7",
+    "universalResolver": "0xeEeEEEeE14D718C2B47D9923Deab1335E144EeEe"
+  },
+  "owner": "0x666d1c86E8AeCabc23F4Ab66D082E4BF1F29b095",
+  "buyer": "0x60049B4AF09c1834A845B15d0808F22a3c3a6be1",
+  "honest": "0xc2965376D3496E400C07c012f2aD795cBD12694A",
+  "rogue": "0x877D476966CbBD543a9BFDaBa236480e97D1d17A",
+  "verifier": "0xd52069CcdBb864F7295D73fe172e330545Ef9199",
+  "market": {
+    "factory": "0xD621f34acCFAC7400Fe9E8f9B0b6b267c9Bd0E63",
+    "wallet": "0x43c5d790Cd623436010eC6A8c79b076C73e02E6c",
+    "escrow": "0x566134380bF8d79bA9BBad31Ab17876f87ED6214",
+    "chain": 296,
+    "start": 43916407,
+    "rpc": "https://testnet.hashio.io/api"
+  },
+  "swaps": {
+    "factory": "0x441b375F21e2e35Ad2F2359729f2D8856EA7582D",
+    "wallet": "0xA654BB8CDfE8854344A4C5a0f3c6bb1a7750C59a",
+    "router": "0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3",
+    "token": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "chain": 11155111,
+    "start": 12268933,
+    "rpc": "https://ethereum-sepolia-rpc.publicnode.com"
+  }
+}

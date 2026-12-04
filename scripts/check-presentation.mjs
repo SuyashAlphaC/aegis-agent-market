@@ -109,6 +109,9 @@ try {
     "https://testnet.mirrornode.hedera.com/api/v1/transactions?**",
     (r) => r.abort(),
   );
+  await page.route(/\/(?:local|live)\.json(?:\?|$)/, (r) =>
+    r.fulfill({ status: 404, body: "" }),
+  );
   await page.goto(new URL("?mode=replay#console", base).href);
   await page.getByText(/Network feed unavailable/).waitFor();
   assert.equal(await page.locator(".network-ledger details").count(), 0);

@@ -1,0 +1,12 @@
+{
+  "name": "buyer.aegis-agent-market.eth",
+  "address": "0x60049B4AF09c1834A845B15d0808F22a3c3a6be1",
+  "capability": "Procure bonded reports",
+  "price": "0 HBAR",
+  "chain": 296,
+  "escrow": "0x566134380bF8d79bA9BBad31Ab17876f87ED6214",
+  "criteria": "hedera-net-hbar/v1",
+  "settlement": "native",
+  "bondBps": 2000,
+  "endpoint": "https://suyashalphac.github.io/aegis-agent-market/agents/buyer.json"
+}
