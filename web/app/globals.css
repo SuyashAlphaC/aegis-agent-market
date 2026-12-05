@@ -8,9 +8,9 @@
   --forest: #242322;
   --lime: #d0cfce;
   --negative: #0346a8;
-  --sans: "DM Sans", "Inter", "Helvetica Neue", Arial, sans-serif;
-  --serif: "DM Sans", Arial, sans-serif;
-  --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  --sans: var(--font-dm-sans), "Inter", "Helvetica Neue", Arial, sans-serif;
+  --serif: var(--font-dm-sans), Arial, sans-serif;
+  --mono: var(--font-plex-mono), "SFMono-Regular", Consolas, monospace;
 }
 * {
   box-sizing: border-box;
@@ -948,7 +948,7 @@ body:has(.film-stage) .mode-switcher {
 .ledger-stamp,
 .ledger-search {
   font:
-    12px/1.5 "IBM Plex Mono",
+    12px/1.5 var(--font-plex-mono),
     monospace;
 }
 .ledger-search {
@@ -986,7 +986,7 @@ body:has(.film-stage) .mode-switcher {
 .ledger-result,
 .network-ledger time {
   font:
-    11px/1.5 "IBM Plex Mono",
+    11px/1.5 var(--font-plex-mono),
     monospace;
 }
 .network-ledger dl {

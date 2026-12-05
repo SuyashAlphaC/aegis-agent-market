@@ -143,7 +143,7 @@ export function BrandLink({ href = "/" }: { href?: string }) {
     <Link className="ws-brand" href={href} aria-label="Aegis home">
       <span aria-hidden="true" className="ws-symbol" />
       <span>
-        Aegis<sup>™</sup>
+        Aegis<sup aria-hidden="true">™</sup>
       </span>
     </Link>
   );

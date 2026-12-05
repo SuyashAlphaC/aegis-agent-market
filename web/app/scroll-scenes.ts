@@ -63,6 +63,17 @@ const tracks: Track[] = [
     ],
   ],
   [
+    // The two words beside the head leave with the wordmark.
+    ".hero-flank",
+    [
+      [0, pose(1, "translateY(0)")],
+      [0.55, pose(1, "translateY(0)")],
+      [1.5, pose(0, "translateY(-12%)")],
+      [38.1, pose(0, "translateY(-12%)")],
+      [39.4, pose(1, "translateY(0)")],
+    ],
+  ],
+  [
     ".hero-word",
     [
       // Leaves completely before the phone starts rising at 1.82s.
@@ -98,7 +109,9 @@ const tracks: Track[] = [
     [
       [0, { transform: "scale(0)" }],
       [9.1, { transform: "scale(0)" }],
-      [9.9, { transform: "scale(.16,.055)" }],
+      // A circle grows from the centre to cover the screen, and shrinks
+      // back to nothing when the scene ends.
+      [9.9, { transform: "scale(.08)" }],
       [11.05, { transform: "scale(1.65)" }],
       [19.3, { transform: "scale(1.65)" }],
       [20.02, { transform: "scale(0)" }],
@@ -276,6 +289,15 @@ const tracks: Track[] = [
       [36.9, pose(1, "translateX(0)")],
     ],
   ],
+  [
+    // Fades in with the menu.
+    ".closing-copyright",
+    [
+      [0, opacity(0)],
+      [35.8, opacity(0)],
+      [36.9, opacity(1)],
+    ],
+  ],
 ];
 
 function chapterAt(t: number) {
@@ -287,6 +309,13 @@ function chapterAt(t: number) {
   if (t < 27.77) return 4;
   return 5;
 }
+
+// Time of the last Back/Forward navigation inside the app.
+let lastHistoryMove = -Infinity;
+if (typeof window !== "undefined")
+  window.addEventListener("popstate", () => {
+    lastHistoryMove = performance.now();
+  });
 
 export function useScrollScenes(
   stage: RefObject<HTMLElement | null>,
@@ -334,6 +363,14 @@ export function useScrollScenes(
     }
     let rendered: number | null = null;
     let previousTime = 0;
+    // Arriving with Back/Forward, the browser restores the old position a
+    // moment after the page mounts. Land on it instead of replaying the film.
+    const restoring =
+      performance.now() - lastHistoryMove < 1500 ||
+      (performance.getEntriesByType("navigation")[0] as
+        | PerformanceNavigationTiming
+        | undefined)?.type === "back_forward";
+    const snapUntil = restoring ? performance.now() + 1200 : 0;
     let pending = 0;
     function draw(timestamp: number) {
       pending = 0;
@@ -349,7 +386,8 @@ export function useScrollScenes(
           : travelled <= 1
             ? 0
             : Math.min(1, travelled / distance);
-      if (rendered === null || media.matches || snap.current) {
+      const restored = timestamp < snapUntil;
+      if (rendered === null || media.matches || snap.current || restored) {
         rendered = target;
         snap.current = false;
       } else {
