@@ -13,7 +13,7 @@
   min-height: 440px;
   background: var(--paper);
   color: var(--graphite);
-  font-family: "DM Sans", Arial, sans-serif;
+  font-family: var(--font-dm-sans), Arial, sans-serif;
   container-type: size;
 }
 .film-stage *,
@@ -203,6 +203,9 @@
 }
 .hero-copy {
   z-index: 3;
+  /* Matches the first frame of its scroll track, so the notes don't flash
+     on the opening hero before the scroll animations start. */
+  opacity: 0;
 }
 .spec-note {
   position: absolute;
@@ -217,7 +220,7 @@
   color: #100f0f;
   background: transparent;
   font:
-    500 clamp(11px, min(1.28cqw, 1.9cqh), 19px) / 1.12 "IBM Plex Mono",
+    500 clamp(11px, min(1.28cqw, 1.9cqh), 19px) / 1.12 var(--font-plex-mono),
     monospace !important;
   letter-spacing: -0.065em;
   pointer-events: auto;
@@ -247,7 +250,7 @@
   background: #121212;
   color: #f5f4f3;
   font:
-    400 0.82em/1 "IBM Plex Mono",
+    400 0.82em/1 var(--font-plex-mono),
     monospace;
   letter-spacing: 0;
 }
@@ -292,7 +295,7 @@
   fill: #100f10;
 }
 .ae-word text {
-  font-family: "DM Sans", Arial, sans-serif;
+  font-family: var(--font-dm-sans), Arial, sans-serif;
   font-weight: 600;
   letter-spacing: -0.09em;
 }
@@ -337,7 +340,7 @@
   justify-content: space-between;
   align-items: center;
   font:
-    600 4.7cqw/1 "DM Sans",
+    600 4.7cqw/1 var(--font-dm-sans),
     sans-serif;
 }
 .device-status i {
@@ -402,7 +405,7 @@
 .device-page > small,
 .phone-caption {
   font:
-    400 4.4cqw/1.2 "DM Sans",
+    400 4.4cqw/1.2 var(--font-dm-sans),
     sans-serif;
   color: #807b78;
 }
@@ -422,7 +425,7 @@
 .phone-row,
 .phone-pill {
   font:
-    600 4cqw/1.2 "DM Sans",
+    600 4cqw/1.2 var(--font-dm-sans),
     sans-serif;
   letter-spacing: -0.02em;
 }
@@ -456,7 +459,7 @@
 }
 .phone-metric small {
   font:
-    400 4cqw/1 "DM Sans",
+    400 4cqw/1 var(--font-dm-sans),
     sans-serif;
   letter-spacing: -0.02em;
 }
@@ -477,7 +480,7 @@
   display: flex;
   justify-content: space-between;
   font:
-    400 3.4cqw/1 "IBM Plex Mono",
+    400 3.4cqw/1 var(--font-plex-mono),
     monospace;
   color: #746b67;
 }
@@ -509,6 +512,7 @@
   left: calc(50% - 75vmax);
   width: 150vmax;
   aspect-ratio: 1;
+  border-radius: 50%;
   background: #090909;
   transform: scale(0);
   pointer-events: none;
@@ -535,7 +539,7 @@
   background: #171617ed;
   color: #c8c6c3;
   border: 1px solid #474344;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--font-plex-mono), monospace;
   letter-spacing: -0.055em;
 }
 .orbit-index {
@@ -564,7 +568,7 @@
 .orbit-note h2 {
   margin: 2.6cqh 0 1.1cqh;
   font:
-    500 clamp(12px, 1.22cqw, 20px) / 1.15 "IBM Plex Mono",
+    500 clamp(12px, 1.22cqw, 20px) / 1.15 var(--font-plex-mono),
     monospace;
   letter-spacing: -0.055em;
 }
@@ -590,7 +594,7 @@
 }
 .agent-scene h2 {
   font:
-    600 clamp(38px, min(7.4cqw, 10.8cqh), 132px) / 0.91 "DM Sans",
+    600 clamp(38px, min(7.4cqw, 10.8cqh), 132px) / 0.91 var(--font-dm-sans),
     sans-serif;
   letter-spacing: -0.09em;
   margin: 0;
@@ -612,16 +616,42 @@
   background: transparent;
   letter-spacing: -0.05em;
   font:
-    500 clamp(11px, min(1.1cqw, 1.83cqh), 17px) / 1.2 "IBM Plex Mono",
+    500 clamp(11px, min(1.1cqw, 1.83cqh), 17px) / 1.2 var(--font-plex-mono),
     monospace !important;
   pointer-events: auto;
 }
-.film-profile img {
+.film-profile .role-icon {
   width: min(12cqw, 17cqh);
   aspect-ratio: 1;
-  object-fit: cover;
   margin-bottom: 2cqh;
-  filter: grayscale(1);
+  display: grid;
+  place-items: center;
+  background: #e8e6e4;
+  border: 1px solid #b9b5b2;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.film-profile .role-icon svg {
+  width: 56%;
+  height: 56%;
+  fill: none;
+  stroke: #111;
+  stroke-width: 2.4;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+}
+.film-profile .role-icon .accent {
+  stroke: #0459d0;
+  stroke-width: 2.8;
+}
+.film-profile .role-icon circle.accent {
+  fill: #0459d0;
+  stroke: none;
+}
+.film-profile:hover .role-icon {
+  border-color: #0459d0;
+  box-shadow: 0 0 18px rgba(4, 89, 208, 0.25);
 }
 .film-profile strong {
   font-size: 1.22em;
@@ -672,7 +702,7 @@ centred in the space between the
   color: #d6d3d0;
   text-align: center;
   font:
-    600 clamp(11px, 1.1cqw, 19px) / 1.13 "IBM Plex Mono",
+    600 clamp(11px, 1.1cqw, 19px) / 1.13 var(--font-plex-mono),
     monospace;
   letter-spacing: -0.055em;
 }
@@ -829,7 +859,7 @@ centred in the space between the
   .film-profile {
     font-size: clamp(10px, 2.55vw, 13px) !important;
   }
-  .film-profile img {
+  .film-profile .role-icon {
     width: 100%;
     max-width: 91px;
     margin-bottom: 9px;
@@ -873,7 +903,7 @@ centred in the space between the
   position: absolute;
   bottom: 7%;
   font:
-    12px "IBM Plex Mono",
+    12px var(--font-plex-mono),
     monospace;
 }
 
@@ -892,7 +922,7 @@ centred in the space between the
   padding: 0;
   list-style: none;
   font:
-    500 4cqw/1.1 "DM Sans",
+    500 4cqw/1.1 var(--font-dm-sans),
     sans-serif;
   letter-spacing: -0.03em;
 }
