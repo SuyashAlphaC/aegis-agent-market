@@ -63,7 +63,7 @@ button.onclick = async () => {
       const receipt = await request('eth_getTransactionReceipt', [hash]);
       if (receipt) {
         if (receipt.status !== '0x1' || !receipt.contractAddress) throw Error('Testnet deployment failed. Check HashScan.');
-        status.textContent = 'ReportSales address: ' + receipt.contractAddress + '. Open /reports/?sales=' + receipt.contractAddress + ' in Aegis.';
+        status.textContent = 'ReportSales address: ' + receipt.contractAddress + '. Set NEXT_PUBLIC_REPORT_SALES to this address, rebuild Aegis and open /reports/.';
         return;
       }
       await new Promise((resolve) => setTimeout(resolve, 2000));

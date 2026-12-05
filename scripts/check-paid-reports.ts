@@ -24,18 +24,21 @@ try {
   const escrow = reportEscrow(await sales.escrow(), rpc);
   assert.equal(await rpc.getBalance(address), 0n);
 
-  const portProbe = createServer();
-  await new Promise<void>((resolve, reject) => portProbe.once("error", reject).listen(0, "127.0.0.1", resolve));
-  const port = (portProbe.address() as { port: number }).port;
-  await new Promise<void>((resolve) => portProbe.close(() => resolve()));
-  const site = `http://127.0.0.1:${port}`;
-  const server = spawn(process.execPath, ["node_modules/serve/build/main.js", "web/out", "--listen", `tcp://127.0.0.1:${port}`], { stdio: "ignore" });
-  stop.push(() => server.kill());
-  const launch = new URL(`/reports/?chain=31337&sales=${address}`, site);
+  let site = process.env.REPORT_TEST_SITE;
+  if (!site) {
+    const portProbe = createServer();
+    await new Promise<void>((resolve, reject) => portProbe.once("error", reject).listen(0, "127.0.0.1", resolve));
+    const port = (portProbe.address() as { port: number }).port;
+    await new Promise<void>((resolve) => portProbe.close(() => resolve()));
+    site = `http://127.0.0.1:${port}/`;
+    const server = spawn(process.execPath, ["node_modules/serve/build/main.js", "web/out", "--listen", `tcp://127.0.0.1:${port}`], { stdio: "ignore" });
+    stop.push(() => server.kill());
+  }
+  const launch = new URL(`reports/?chain=31337&sales=${address}`, site);
   let ready = false;
   for (let trial = 0; trial < 60; trial++) {
     ready = await fetch(launch).then((response) => response.ok).catch(() => false);
-    if (ready || server.exitCode !== null) break;
+    if (ready) break;
     await sleep(100);
   }
   assert.ok(ready, "Static site did not start. Run npm run build first.");
@@ -53,12 +56,16 @@ try {
         async request({ method, params = [] }: { method: string; params?: unknown[] }) {
           if (method === "eth_accounts" || method === "eth_requestAccounts") return [actor];
           if (method === "eth_chainId" && network) return network;
+          const fault = method === "eth_sendTransaction" && sessionStorage.getItem("testWalletFault");
+          if (fault) sessionStorage.removeItem("testWalletFault");
+          if (fault === "reject") throw Object.assign(new Error("User rejected the request"), { code: 4001 });
           const res = await fetch(url, {
             method: "POST", headers: { "content-type": "application/json" },
             body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
           });
           const reply = await res.json();
           if (reply.error) throw new Error(reply.error.message);
+          if (fault === "lose-response") throw new Error("Wallet disconnected after broadcast");
           return reply.result;
         },
       } });
@@ -81,7 +88,7 @@ try {
     await page.getByRole("button", { name: `${wallet.slice(0, 6)}…${wallet.slice(-4)}` }).waitFor();
   }
 
-  async function purchase(page: Page, id: number, checkValidation = false) {
+  async function submitPayment(page: Page, checkValidation = false) {
     const time = (value: string) => new Date(Number(value) * 1000).toISOString().slice(0, 19);
     await page.getByLabel("Hedera account ID").fill(checkValidation ? "invalid" : sample.account);
     await page.getByLabel("Start (local time)").fill(time(sample.start));
@@ -90,9 +97,15 @@ try {
     if (checkValidation) {
       await pay.click();
       await page.getByRole("alert").filter({ hasText: /Enter a Hedera account ID/ }).waitFor();
+      await page.getByLabel("Hedera account ID").fill(`0.0.${2n ** 38n}`);
+      await pay.click();
+      await page.getByRole("alert").filter({ hasText: /supported range/ }).waitFor();
       await page.getByLabel("Hedera account ID").fill(sample.account);
     }
     await pay.click();
+  }
+
+  async function expectOrder(page: Page, id: number) {
     await page.getByRole("heading", { name: `Order #${id}` }).waitFor();
     assert.equal(new URL(page.url()).searchParams.get("order"), String(id));
   }
@@ -103,17 +116,93 @@ try {
   await wrongNetwork.getByRole("alert").filter({ hasText: /local rehearsal/ }).waitFor();
   await wrongNetwork.close();
 
+  const publicPage = await browser.newPage();
+  const untrusted = new URL(launch);
+  untrusted.searchParams.delete("chain");
+  untrusted.searchParams.set("sales", foreign.address);
+  await publicPage.goto(untrusted.href);
+  await publicPage.getByRole("alert").filter({ hasText: /different merchant|unavailable/ }).waitFor();
+  assert.equal(await publicPage.getByRole("button", { name: /^Pay / }).count(), 0);
+  assert.equal(await publicPage.getByLabel("Report contract").getAttribute("readonly"), "");
+  await publicPage.close();
+
   const buyerPage = await open(customer.address);
   await buyerPage.getByRole("heading", { name: "Buy a report" }).waitFor();
   assert.ok(await buyerPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "Checkout overflows at 390px");
-  await purchase(buyerPage, 1, true);
+  const paymentCalldata: string[] = [];
+  buyerPage.on("request", (request) => {
+    if (request.url() !== new URL(rpc._getConnection().url).href || request.method() !== "POST") return;
+    const body = request.postDataJSON();
+    if (body.method === "eth_sendTransaction") paymentCalldata.push(body.params[0].data);
+  });
+  const merchantInput = buyerPage.getByLabel("Report contract");
+  await merchantInput.fill(foreign.address);
+  assert.equal(await buyerPage.getByRole("button", { name: /^Pay / }).count(), 0);
+  await buyerPage.getByRole("button", { name: "Open", exact: true }).click();
+  await buyerPage.getByRole("alert").filter({ hasText: "No report contract" }).waitFor();
+  assert.equal(await buyerPage.getByRole("heading", { name: "Merchant ledger" }).count(), 0);
+  await merchantInput.fill(address);
+  await buyerPage.getByRole("button", { name: "Open", exact: true }).click();
+  await buyerPage.getByRole("heading", { name: "Buy a report" }).waitFor();
+  await buyerPage.evaluate(() => sessionStorage.setItem("testWalletFault", "reject"));
+  await submitPayment(buyerPage);
+  await buyerPage.getByRole("alert").filter({ hasText: /rejected/i }).waitFor();
+  assert.equal(await buyerPage.getByRole("button", { name: /^Pay / }).count(), 1);
+  assert.equal(paymentCalldata.length, 0);
+
+  await rpc.send("evm_setAutomine", [false]);
+  try {
+    await submitPayment(buyerPage, true);
+    const pending = buyerPage.getByRole("heading", { name: "Pending payment" });
+    await pending.waitFor();
+    await buyerPage.getByText(/^Transaction 0x/).waitFor();
+    await buyerPage.reload();
+    await pending.waitFor();
+    assert.equal(await buyerPage.getByRole("button", { name: /^Pay / }).count(), 0);
+    await buyerPage.getByRole("button", { name: "Check payment" }).click();
+    await buyerPage.getByRole("button", { name: "Check payment", disabled: false }).waitFor();
+    assert.equal((await sales.orders(1)).customer, "0x0000000000000000000000000000000000000000");
+    const retry = buyerPage.getByRole("button", { name: "Retry same payment" });
+    await retry.click();
+    await buyerPage.getByText("The original transaction is awaiting confirmation of its order.").waitFor();
+    assert.equal(paymentCalldata.length, 1);
+    const txHash = (await buyerPage.getByText(/^Transaction 0x/).innerText()).split(" ")[1];
+    await rpc.send("anvil_dropTransaction", [txHash]);
+    await retry.click();
+    await buyerPage.getByRole("button", { name: "Retry same payment", disabled: false }).waitFor();
+    assert.equal(paymentCalldata.length, 2);
+    assert.equal(paymentCalldata[0], paymentCalldata[1]);
+    await rpc.send("evm_mine", []);
+  } finally {
+    await rpc.send("evm_setAutomine", [true]);
+  }
+  await buyerPage.getByRole("button", { name: "Check payment" }).click();
+  await expectOrder(buyerPage, 1);
+  // A second visit without the order link must recover the paid order until the customer starts another.
+  await buyerPage.goto(launch.href);
+  await expectOrder(buyerPage, 1);
+  await connect(buyerPage, customer.address);
   assert.equal((await sales.orders(1)).customer, customer.address);
   assert.equal(await rpc.getBalance(address), price - cost);
   assert.equal(await rpc.getBalance(await escrow.getAddress()), cost);
 
   const workerPage = await open(worker.address, 1);
   await connect(workerPage, worker.address);
-  await workerPage.getByRole("button", { name: /Accept and bond/ }).click();
+  await workerPage.getByLabel("Order ID").fill("999999");
+  assert.equal(await workerPage.getByRole("button", { name: /Accept and bond/ }).count(), 0);
+  await workerPage.getByRole("button", { name: "Open", exact: true }).click();
+  await workerPage.getByRole("alert").filter({ hasText: /Order does not exist/ }).waitFor();
+  assert.equal(await workerPage.getByRole("heading", { name: "Order #1" }).count(), 0);
+  await workerPage.getByLabel("Order ID").fill("1");
+  await workerPage.getByRole("button", { name: "Open", exact: true }).click();
+  const accept = workerPage.getByRole("button", { name: /Accept and bond/ });
+  await workerPage.route(`${publicMirror}/api/v1/transactions?**`, (route) => route.fulfill({
+    status: 503, body: "Outage", headers: { "access-control-allow-origin": "*" },
+  }), { times: 1 });
+  await accept.click();
+  await workerPage.getByRole("alert").filter({ hasText: "Mirror Node HTTP 503" }).waitFor();
+  assert.equal((await escrow.jobs(1)).state, 1n);
+  await accept.click();
   const deliver = workerPage.getByRole("button", { name: "Compute and submit" });
   await deliver.waitFor();
   await workerPage.route(`${publicMirror}/api/v1/transactions?**`, (route) => route.fulfill({
@@ -151,7 +240,14 @@ try {
   assert.equal(await sales.withdrawable(), price - cost);
 
   await buyerPage.getByRole("button", { name: "Buy another report" }).click();
-  await purchase(buyerPage, 2);
+  await buyerPage.evaluate(() => sessionStorage.setItem("testWalletFault", "lose-response"));
+  await submitPayment(buyerPage);
+  await buyerPage.locator('.reports-status [role="alert"]').waitFor();
+  await buyerPage.getByRole("heading", { name: "Pending payment" }).waitFor();
+  assert.equal(await buyerPage.getByRole("button", { name: /^Pay / }).count(), 0);
+  await buyerPage.goto(launch.href);
+  await expectOrder(buyerPage, 2);
+  await connect(buyerPage, customer.address);
   const workerEscrow = reportEscrow(await escrow.getAddress(), worker);
   await (await workerEscrow.accept(2, { value: parseEther("1") })).wait();
   await (await workerEscrow.submitReport(2, 2, -1_112_567)).wait();
@@ -169,7 +265,8 @@ try {
   assert.equal((await sales.orders(2)).refund, 0n);
 
   await buyerPage.getByRole("button", { name: "Buy another report" }).click();
-  await purchase(buyerPage, 3);
+  await submitPayment(buyerPage);
+  await expectOrder(buyerPage, 3);
   await rpc.send("evm_increaseTime", [1800]);
   await rpc.send("evm_mine", []);
   await buyerPage.getByRole("button", { name: "Refresh", exact: true }).click();

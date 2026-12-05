@@ -92,7 +92,7 @@ contract JobEscrow {
         emit JobCreated(id, msg.sender, worker, amount, bond, criteriaHash, deadline, verifier);
     }
 
-    function accept(uint256 id) public payable virtual {
+    function accept(uint256 id) external payable {
         Job storage job = jobs[id];
         if (job.state != State.Created) revert WrongState();
         if (msg.sender != job.worker) revert WrongCaller();
@@ -102,11 +102,7 @@ contract JobEscrow {
         emit JobAccepted(id);
     }
 
-    function submitDelivery(uint256 id, bytes32 deliveryHash) external virtual {
-        _submitDelivery(id, deliveryHash);
-    }
-
-    function _submitDelivery(uint256 id, bytes32 deliveryHash) internal {
+    function submitDelivery(uint256 id, bytes32 deliveryHash) external {
         Job storage job = jobs[id];
         if (job.state != State.Accepted) revert WrongState();
         if (msg.sender != job.worker) revert WrongCaller();
@@ -115,10 +111,6 @@ contract JobEscrow {
         job.deliveryHash = deliveryHash;
         job.state = State.Submitted;
         emit Delivered(id, deliveryHash);
-    }
-
-    function stateOf(uint256 id) external view returns (State) {
-        return jobs[id].state;
     }
 
     function resolve(uint256 id, bool verdict) external {

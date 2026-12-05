@@ -1,34 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
-import {JobEscrow} from "./JobEscrow.sol";
-
-/// @notice Aegis report escrow with the worker's typed result available on chain.
-contract ReportEscrow is JobEscrow {
-    struct Result {
-        uint64 transactions;
-        int256 netTinybar;
-    }
-
-    mapping(uint256 => Result) public results;
-    mapping(uint256 => uint256) public postedBond;
-
-    constructor(address verifier) JobEscrow(verifier) {}
-
-    function accept(uint256 id) public payable override {
-        super.accept(id);
-        postedBond[id] = msg.value;
-    }
-
-    function submitDelivery(uint256, bytes32) external pure override {
-        revert InvalidTerms();
-    }
-
-    function submitReport(uint256 id, uint64 transactions, int256 netTinybar) external {
-        _submitDelivery(id, keccak256(abi.encode(jobs[id].criteriaHash, transactions, netTinybar)));
-        results[id] = Result({transactions: transactions, netTinybar: netTinybar});
-    }
-}
+import {ReportEscrow} from "./ReportEscrow.sol";
 
 /// @notice Fixed-price merchant for historical Hedera testnet net-HBAR reports.
 /// @dev Native contract units are tinybar on Hedera and wei on the isolated Anvil rehearsal.
@@ -42,6 +15,8 @@ contract ReportSales {
         uint256 refund;
     }
 
+    // Mirror Node encodes entity IDs as 10 shard bits, 16 realm bits and 38 number bits.
+    uint64 public constant MAX_ACCOUNT = (1 << 38) - 1;
     uint64 public constant REPORT_WINDOW = 1 hours * 1e9;
     uint64 public constant MIRROR_AGE = 5 minutes * 1e9;
     uint64 public constant JOB_DURATION = 30 minutes;
@@ -56,6 +31,8 @@ contract ReportSales {
     uint256 public settledSupplierCost;
     uint256 public withdrawable;
     mapping(uint256 => Order) public orders;
+
+    mapping(address => mapping(bytes32 => uint256)) public orderForRequest;
 
     event Purchased(uint256 indexed id, address indexed customer, bytes32 criteriaHash, uint256 price, uint256 cost);
     event Settled(uint256 indexed id, bool passed, uint256 revenue, uint256 supplierCost, uint256 refund);
@@ -82,10 +59,11 @@ contract ReportSales {
         escrow = new ReportEscrow(verifier);
     }
 
-    function purchase(uint64 account, uint64 start, uint64 end) external payable returns (uint256 id) {
+    function purchase(uint64 account, uint64 start, uint64 end, bytes32 requestId) external payable returns (uint256 id) {
         if (
             msg.value != price || msg.sender == owner || msg.sender == worker || msg.sender == escrow.trustedVerifier()
-                || account == 0 || end <= start || end - start > REPORT_WINDOW
+                || requestId == bytes32(0) || orderForRequest[msg.sender][requestId] != 0
+                || account == 0 || account > MAX_ACCOUNT || end <= start || end - start > REPORT_WINDOW
                 || uint256(end) + MIRROR_AGE > block.timestamp * 1e9
         ) revert InvalidTerms();
 
@@ -94,6 +72,7 @@ contract ReportSales {
             worker, address(0), supplierCost, criteriaHash, uint64(block.timestamp) + JOB_DURATION,
             escrow.trustedVerifier(), BOND_BPS
         );
+        orderForRequest[msg.sender][requestId] = id;
         orders[id] = Order({customer: msg.sender, account: account, start: start, end: end, settled: false, refund: 0});
         emit Purchased(id, msg.sender, criteriaHash, price, supplierCost);
     }
@@ -101,20 +80,20 @@ contract ReportSales {
     function settle(uint256 id) external {
         Order storage order = orders[id];
         if (order.customer == address(0) || order.settled) revert WrongState();
-        JobEscrow.State state = escrow.stateOf(id);
-        if (state == JobEscrow.State.Created || state == JobEscrow.State.Accepted || state == JobEscrow.State.Submitted) {
+        ReportEscrow.State state = escrow.stateOf(id);
+        if (state == ReportEscrow.State.Created || state == ReportEscrow.State.Accepted || state == ReportEscrow.State.Submitted) {
             escrow.claimTimeout(id);
-            state = JobEscrow.State.TimedOut;
+            state = ReportEscrow.State.TimedOut;
         }
         order.settled = true;
-        if (state == JobEscrow.State.Passed) {
+        if (state == ReportEscrow.State.Passed) {
             settledRevenue += price;
             settledSupplierCost += supplierCost;
             withdrawable += price - supplierCost;
             emit Settled(id, true, price, supplierCost, 0);
             return;
         }
-        if (state != JobEscrow.State.Failed && state != JobEscrow.State.TimedOut) revert WrongState();
+        if (state != ReportEscrow.State.Failed && state != ReportEscrow.State.TimedOut) revert WrongState();
         if (escrow.credits(address(this)) > 0) escrow.claimFor(address(this));
         order.refund = price + escrow.postedBond(id);
         emit Settled(id, false, 0, 0, order.refund);

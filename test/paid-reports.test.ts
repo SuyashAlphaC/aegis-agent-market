@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { sample } from "../services/mirror";
 import { digest } from "../services/model";
-import { criteriaFor, deliveryDigest, formatPayment, hederaTestnet, matchesDelivery, orderTerms, relayValue, rehearsalChain, termsDigest } from "../services/paid-reports";
+import { criteriaFor, deliveryDigest, formatPayment, hederaTestnet, matchesDelivery, orderTerms, relayValue, rehearsalChain, reportMarket, termsDigest } from "../services/paid-reports";
 
 test("Hedera relay scales tinybar exactly, and only supports test chains", () => {
   assert.equal(relayValue(1n, hederaTestnet), 10_000_000_000n);
@@ -20,4 +20,21 @@ test("report commitment binds the scope and precise signed result", () => {
   assert.ok(matchesDelivery(sample, report, delivery));
   assert.ok(!matchesDelivery({ ...sample, account: "0.0.1" }, report, delivery));
   assert.ok(!matchesDelivery(sample, { ...report, netTinybar: "1112568" }, delivery));
+});
+
+
+test("checkout only opens the configured public merchant", () => {
+  const official = "0x0000000000000000000000000000000000000001";
+  const other = "0x0000000000000000000000000000000000000002";
+  assert.equal(reportMarket(official, hederaTestnet, official), official);
+  assert.throws(() => reportMarket(other, hederaTestnet, official), /different merchant/);
+  assert.throws(() => reportMarket(other, hederaTestnet, ""), /unavailable/);
+  assert.throws(() => reportMarket(other, 295n, official), /unavailable/);
+  assert.equal(reportMarket(other, rehearsalChain, official), other);
+});
+
+test("paid reports accept exactly the Mirror Node entity number range", () => {
+  const max = 2n ** 38n - 1n;
+  assert.equal(orderTerms({ ...sample, account: `0.0.${max}` })[0], max);
+  assert.throws(() => orderTerms({ ...sample, account: `0.0.${max + 1n}` }), /supported range/);
 });

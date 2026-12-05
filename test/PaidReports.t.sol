@@ -2,8 +2,8 @@
 pragma solidity ^0.8.24;
 
 import {Vm} from "./Contracts.t.sol";
-import {JobEscrow} from "../src/JobEscrow.sol";
-import {ReportSales, ReportEscrow} from "../src/ReportSales.sol";
+import {ReportEscrow} from "../src/ReportEscrow.sol";
+import {ReportSales} from "../src/ReportSales.sol";
 
 interface ChainVm {
     function chainId(uint256 id) external;
@@ -42,7 +42,7 @@ contract PaidReportsTest {
 
     function buy(address customer) private returns (uint256) {
         vm.prank(customer);
-        return sales.purchase{value: PRICE}(123, START, END);
+        return sales.purchase{value: PRICE}(123, START, END, bytes32(uint256(1)));
     }
 
     function complete(uint256 id, bool passed) private {
@@ -62,10 +62,10 @@ contract PaidReportsTest {
         sales.withdraw(payable(SECOND), 1);
         complete(id, true);
         require(WORKER.balance == 3 * BOND + COST);
-        (,,,,, bytes32 criteriaHash, bytes32 deliveryHash,, JobEscrow.State state) = escrow.jobs(id);
+        (,,,,, bytes32 criteriaHash, bytes32 deliveryHash,, ReportEscrow.State state) = escrow.jobs(id);
         require(criteriaHash == keccak256(abi.encode(uint64(123), START, END)));
         require(deliveryHash == keccak256(abi.encode(criteriaHash, uint64(2), int256(-1_112_568))));
-        require(state == JobEscrow.State.Passed);
+        require(state == ReportEscrow.State.Passed);
         vm.prank(SECOND);
         sales.settle(id);
         require(sales.settledRevenue() == PRICE && sales.settledSupplierCost() == COST);
@@ -98,7 +98,7 @@ contract PaidReportsTest {
 
     function testUnacceptedTimeoutRefundsFullPriceAndCanRetryRejectedTransfer() public {
         uint256 id = buy(CUSTOMER);
-        vm.expectRevert(JobEscrow.TooEarly.selector);
+        vm.expectRevert(ReportEscrow.TooEarly.selector);
         sales.settle(id);
         vm.warp(NOW + sales.JOB_DURATION());
         sales.settle(id);
@@ -129,42 +129,67 @@ contract PaidReportsTest {
     function testRejectsWrongValueInvalidWindowAndRoleConflicts() public {
         vm.expectRevert(ReportSales.InvalidTerms.selector);
         vm.prank(CUSTOMER);
-        sales.purchase{value: PRICE - 1}(123, START, END);
+        sales.purchase{value: PRICE - 1}(123, START, END, bytes32(uint256(1)));
         vm.expectRevert(ReportSales.InvalidTerms.selector);
         vm.prank(CUSTOMER);
-        sales.purchase{value: PRICE}(123, END, START);
+        sales.purchase{value: PRICE}(123, END, START, bytes32(uint256(1)));
         vm.expectRevert(ReportSales.InvalidTerms.selector);
         vm.prank(CUSTOMER);
-        sales.purchase{value: PRICE}(123, START, NOW * 1e9);
+        sales.purchase{value: PRICE}(123, START, NOW * 1e9, bytes32(uint256(1)));
         vm.expectRevert(ReportSales.InvalidTerms.selector);
         vm.prank(CUSTOMER);
-        sales.purchase{value: PRICE}(123, 0, END);
+        sales.purchase{value: PRICE}(123, 0, END, bytes32(uint256(1)));
         vm.expectRevert(ReportSales.InvalidTerms.selector);
         vm.prank(CUSTOMER);
-        sales.purchase{value: PRICE}(0, START, END);
+        sales.purchase{value: PRICE}(0, START, END, bytes32(uint256(1)));
         vm.deal(WORKER, PRICE);
         vm.expectRevert(ReportSales.InvalidTerms.selector);
         vm.prank(WORKER);
-        sales.purchase{value: PRICE}(123, START, END);
+        sales.purchase{value: PRICE}(123, START, END, bytes32(uint256(1)));
         require(escrow.jobCount() == 0);
+    }
+
+    function testMirrorAccountNumberBoundary() public {
+        uint64 maxAccount = (1 << 38) - 1;
+        vm.expectRevert(ReportSales.InvalidTerms.selector);
+        vm.prank(CUSTOMER);
+        sales.purchase{value: PRICE}(maxAccount + 1, START, END, bytes32(uint256(1)));
+        vm.prank(CUSTOMER);
+        uint256 id = sales.purchase{value: PRICE}(maxAccount, START, END, bytes32(uint256(1)));
+        (, uint64 account,,,,) = sales.orders(id);
+        require(account == maxAccount && escrow.jobCount() == 1);
+    }
+
+    function testOnlyOneOrderCanChargeACustomerPerRequest() public {
+        bytes32 ref = bytes32(uint256(1));
+        uint256 first = buy(CUSTOMER);
+        vm.expectRevert(ReportSales.InvalidTerms.selector);
+        vm.prank(CUSTOMER);
+        sales.purchase{value: PRICE}(123, START, END, ref);
+        vm.expectRevert(ReportSales.InvalidTerms.selector);
+        vm.prank(CUSTOMER);
+        sales.purchase{value: PRICE}(123, START, END, bytes32(0));
+        require(sales.orderForRequest(CUSTOMER, ref) == first && escrow.jobCount() == 1 && CUSTOMER.balance == 2 * PRICE);
+        uint256 second = buy(SECOND);
+        require(sales.orderForRequest(SECOND, ref) == second && second != first);
+        vm.prank(CUSTOMER);
+        uint256 third = sales.purchase{value: PRICE}(123, START, END, bytes32(uint256(2)));
+        require(third != first && escrow.jobCount() == 3);
     }
 
     function testOnlyWorkerCanSubmitAndOnlyVerifierCanResolve() public {
         uint256 id = buy(CUSTOMER);
         vm.prank(WORKER);
         escrow.accept{value: BOND}(id);
-        vm.expectRevert(JobEscrow.WrongCaller.selector);
+        vm.expectRevert(ReportEscrow.WrongCaller.selector);
         vm.prank(CUSTOMER);
         escrow.submitReport(id, 0, 0);
-        vm.expectRevert(JobEscrow.InvalidTerms.selector);
-        vm.prank(WORKER);
-        escrow.submitDelivery(id, bytes32(uint256(1)));
         vm.prank(WORKER);
         escrow.submitReport(id, 0, 0);
-        vm.expectRevert(JobEscrow.WrongCaller.selector);
+        vm.expectRevert(ReportEscrow.WrongCaller.selector);
         vm.prank(CUSTOMER);
         escrow.resolve(id, true);
-        require(escrow.stateOf(id) == JobEscrow.State.Submitted);
+        require(escrow.stateOf(id) == ReportEscrow.State.Submitted);
     }
 
     function testDeploymentRejectsMainnetAndBreakEvenPricing() public {
@@ -180,7 +205,7 @@ contract PaidReportsTest {
         ReportSales tinybarSales = new ReportSales(WORKER, VERIFIER, 800_000_000, 500_000_001);
         ReportEscrow tinybarEscrow = tinybarSales.escrow();
         vm.prank(CUSTOMER);
-        uint256 id = tinybarSales.purchase{value: 800_000_000}(123, START, END);
+        uint256 id = tinybarSales.purchase{value: 800_000_000}(123, START, END, bytes32(uint256(1)));
         vm.prank(WORKER);
         tinybarEscrow.accept{value: 100_000_001}(id);
         require(tinybarEscrow.postedBond(id) == 100_000_001 && address(tinybarSales).balance == 299_999_999);

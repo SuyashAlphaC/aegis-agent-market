@@ -24,7 +24,7 @@ The [narrated fallback](https://github.com/SuyashAlphaC/aegis-agent-market/raw/r
 
 ## Paid account reports
 
-Open **Reports** in the workspace to buy or inspect a net-HBAR account report. Each purchase funds a bonded supplier job. The merchant earns its margin after a verified delivery, and the customer can recover payment after a rejected or timed-out job. See the [paid reports runbook](docs/paid-reports.md) for testnet deployment, operator roles, and the credential-free browser test.
+Once the operator configures a deployed report merchant, open **Reports** in the workspace to buy or inspect a net-HBAR account report. Each purchase funds a bonded supplier job. The merchant earns its margin after a verified delivery, and the customer can recover payment after a rejected or timed-out job. See the [paid reports runbook](docs/paid-reports.md) for testnet deployment, operator roles, and the credential-free browser test.
 
 ## What the rehearsal proves
 

@@ -24,6 +24,7 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_BASE_PATH: /aegis-agent-market
+          NEXT_PUBLIC_REPORT_SALES: ${{ vars.NEXT_PUBLIC_REPORT_SALES }}
       - name: Check the interactive presentation
         env:
           CHROME_PATH: /usr/bin/google-chrome
@@ -35,6 +36,7 @@ jobs:
           trap 'kill "$server"' EXIT
           curl --fail --silent --retry 8 --retry-connrefused http://127.0.0.1:4238/aegis-agent-market/ --output /dev/null
           node scripts/check-presentation.mjs http://127.0.0.1:4238/aegis-agent-market/
+          REPORT_TEST_SITE=http://127.0.0.1:4238/aegis-agent-market/ npm run test:reports:browser
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:
