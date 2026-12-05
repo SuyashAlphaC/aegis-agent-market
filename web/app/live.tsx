@@ -1,7 +1,15 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { marketEscrows } from "../../services/escrow";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   BrowserProvider,
   Contract,
@@ -20,13 +28,25 @@ import { readAgentProfile, resolveAgentAddress } from "../../services/ens";
 import { readTopic } from "../../services/mirror";
 import type { Deployment, Entry } from "../../services/model";
 import { useLedger } from "./ledger";
-import Console, {
-  type AgentProfile,
-  type AuditEvent,
-  type ConsoleData,
-  type PolicyDraft,
-  type WalletPolicy,
+import type {
+  AgentProfile,
+  AuditEvent,
+  ConsoleData,
+  ConsoleProps,
+  PolicyDraft,
+  WalletPolicy,
 } from "./console";
+
+/**
+ * Live deployment data shared by every page. Mounted once in the root layout,
+ * so moving between pages keeps the wallet, audit log and ledger already read.
+ */
+const LiveContext = createContext<ConsoleProps | null>(null);
+export function useLive() {
+  const value = useContext(LiveContext);
+  if (!value) throw Error("useLive must be used inside <LiveProvider>.");
+  return value;
+}
 
 const marketChain = 296;
 const ensChain = 11155111;
@@ -408,7 +428,7 @@ async function confirmedAudit(
   }
   return entries;
 }
-export default function LiveConsole() {
+export function LiveProvider({ children }: { children: React.ReactNode }) {
   const [deployment, setDeployment] = useState<Deployment | null>(null);
   const [discovered, setDiscovered] = useState(false);
   const [configError, setConfigError] = useState("");
@@ -420,8 +440,13 @@ export default function LiveConsole() {
     [initialAgent, setInitialAgent] = useState("");
   const refresh = useRef<() => Promise<void>>(async () => {});
   const ensProvider = useRef<JsonRpcProvider | null>(null);
-  const network = useLedger(discovered && deployment?.mode !== "local");
+  // The Reports page has its own data flow; skip the dashboard reads there.
+  const enabled = !usePathname()?.startsWith("/reports");
+  const network = useLedger(
+    enabled && discovered && deployment?.mode !== "local",
+  );
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     setInitialAgent(
       new URLSearchParams(window.location.search).get("agent")?.trim() ?? "",
@@ -444,9 +469,9 @@ export default function LiveConsole() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
   useEffect(() => {
-    if (!deployment) return;
+    if (!deployment || !enabled) return;
     const confirmed = new Set<string>();
     let active = true,
       reading = false,
@@ -537,7 +562,7 @@ export default function LiveConsole() {
       market.destroy();
       ens.destroy();
     };
-  }, [deployment]);
+  }, [deployment, enabled]);
   const manualRefresh = () => {
     if (deployment) void refresh.current();
     else setAttempt((i) => i + 1);
@@ -571,26 +596,24 @@ export default function LiveConsole() {
     policy: null,
     auditReady: false,
   };
-  return (
-    <Console
-      data={data}
-      initialAgent={live ? initialAgent : undefined}
-      ledger={network.ledger}
-      showLedger={deployment?.mode !== "local"}
-      deploymentStatus={
-        deployment
-          ? ""
-          : !discovered
-            ? "Checking Aegis deployment…"
-            : configError
-              ? "Aegis deployment configuration unavailable."
-              : "Aegis contracts and ENS profiles have not been connected to this site."
-      }
-      onPolicy={apply}
-      onSelectProfile={selectProfile}
-      onRefresh={manualRefresh}
-      error={error || configError}
-      busy={busy || signing || network.busy}
-    />
-  );
+  const deploymentStatus = deployment
+    ? ""
+    : !discovered
+      ? "Checking Aegis deployment…"
+      : configError
+        ? "Aegis deployment configuration unavailable."
+        : "Aegis contracts and ENS profiles have not been connected to this site.";
+  const value: ConsoleProps = {
+    data,
+    initialAgent: live ? initialAgent : undefined,
+    ledger: network.ledger,
+    showLedger: deployment?.mode !== "local",
+    deploymentStatus,
+    onPolicy: apply,
+    onSelectProfile: selectProfile,
+    onRefresh: manualRefresh,
+    error: error || configError,
+    busy: busy || signing || network.busy,
+  };
+  return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;
 }

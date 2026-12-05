@@ -1,7 +1,7 @@
-import Reports from "./reports";
+import Console from "../console";
 
 export const metadata = { title: "Paid Reports · Aegis" };
 
 export default function Page() {
-  return <Reports />;
+  return <Console view="Reports" />;
 }
