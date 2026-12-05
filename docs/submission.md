@@ -8,7 +8,21 @@ On December 5, 2026, the policy wallet opened V2 job 1 for 5 test HBAR. The work
 
 HCS messages 13–17 trace that job. The Sepolia ENS writer recorded two completed jobs and a score of 75 for `honest.aegis-agent-market.eth`. [HCS verdict](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727047/messages/17) · [ENS update](https://sepolia.etherscan.io/tx/0x481407e9ab9040a174c3e5e42f36f8bf907753ffbedc7ccea9ef24a28ed8a451) · [V2 evidence bundle](testnet-v2-run.json) · [Watch the V2 run](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-v2-honest.mp4)
 
-The Reports checkout reads its 8 HBAR price and 5 HBAR supplier cost from a separate merchant on Hedera testnet. At the evidence block it had zero customer orders and zero settled revenue. Sourcify matched the creation and runtime bytecode for the active market escrow, merchant and merchant-owned escrow. [Hosted checkout](https://suyashalphac.github.io/aegis-agent-market/reports/) · [JobEscrowV2](https://repo.sourcify.dev/296/0xbA4eFd736f97506af498088eA0E5DFaEc03C5466) · [ReportSales](https://repo.sourcify.dev/296/0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373) · [ReportEscrow](https://repo.sourcify.dev/296/0x504915f9e5589aB851a4BC752952437BfFE0C76A)
+The Reports checkout reads its 8 test HBAR price and 5 test HBAR supplier cost from a separate merchant on Hedera Testnet. The V2 evidence bundle captures the merchant before its first checkout. Sourcify matched the creation and runtime bytecode for the active market escrow, merchant and merchant-owned escrow. [Hosted checkout](https://suyashalphac.github.io/aegis-agent-market/reports/) · [JobEscrowV2](https://repo.sourcify.dev/296/0xbA4eFd736f97506af498088eA0E5DFaEc03C5466) · [ReportSales](https://repo.sourcify.dev/296/0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373) · [ReportEscrow](https://repo.sourcify.dev/296/0x504915f9e5589aB851a4BC752952437BfFE0C76A)
+
+### Sovereign’s paid checkout test
+
+On December 5, 2026, Sovereign, another hackathon team, used its own wallet (`0x41BDac718d184993c17b1d1d39EbF90aE0f06f1c`) to test Aegis checkout and fulfillment. Sovereign paid 8 test HBAR for order #2. The merchant funded a 5 test HBAR worker job from that payment in the same transaction. The verified report counted one transaction and a net increase of 300,000,000 tinybars (3 test HBAR) for Hedera account `0.0.11740486`. [Settled order #2](https://suyashalphac.github.io/aegis-agent-market/reports/?sales=0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373&order=2) · [Report proof JSON](paid-order-2-proof.json)
+
+| Step | Result | HashScan receipt |
+| --- | --- | --- |
+| Checkout | Sovereign paid 8 test HBAR. The merchant committed 5 to the worker escrow. | [Payment and escrow funding](https://hashscan.io/testnet/transaction/1796471059.037251433) |
+| Worker acceptance | The worker posted its 1 test HBAR bond. | [Bond](https://hashscan.io/testnet/transaction/1796471803.403158455) |
+| Report delivery | The worker published the report and its delivery hash. | [Delivery](https://hashscan.io/testnet/transaction/1796471826.165005104) |
+| Verification and payout | The verifier approved the report. The worker received 5 test HBAR in payment and recovered its 1 test HBAR bond. | [Payout](https://hashscan.io/testnet/transaction/1796471898.676829500) |
+| Merchant settlement | The ledger recorded 8 test HBAR in revenue and 5 in supplier expense, leaving 3 in gross margin before network fees. | [Settlement](https://hashscan.io/testnet/transaction/1796471922.683548628) |
+
+The merchant ledger also includes order #1, an Aegis team test. [Merchant contract on HashScan](https://hashscan.io/testnet/contract/0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373)
 
 ## Original public run on V1
 
