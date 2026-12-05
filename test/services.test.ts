@@ -6,7 +6,7 @@ import test from "node:test";
 import { Interface, ZeroAddress, id, type JsonRpcProvider, type Signer } from "ethers";
 import { evidence, verify, work } from "../services/agents.ts";
 import { indexChain } from "../services/indexer";
-import { artifact } from "../services/chain.ts";
+import { artifact, save } from "../services/chain.ts";
 import { computeReport, readTopic } from "../services/mirror.ts";
 import {
   digest,
@@ -242,6 +242,44 @@ test("indexing an expired review records the returned funds and preserves worker
     assert.equal(expiry.type, "REVIEW_EXPIRED");
     assert.deepEqual(expiry.payload, { escrow: market.escrow, refunded: "50", bondReturned: "10" });
     assert.deepEqual(reputation(entries, agentName), { score: 50, jobs: 0, passed: 0, failed: 0 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a migrated market indexes reused job IDs without overwriting legacy cursor history", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "aegis-escrow-cutover-"));
+  try {
+    const market = { ...deployment.market, escrow: addr(98), legacyEscrow: deployment.market.escrow, escrowVersion: 2 as const };
+    const oldJob = { agent: "rogue." + deployment.parent, accepted: true, price: "70", bond: "14" };
+    const cursor = join(dir, "cursor-" + market.chain + "-" + market.wallet + ".json");
+    save(cursor, { next: 2, jobs: { "1": oldJob } });
+    const abi = new Interface(artifact("JobEscrowV2").abi);
+    const log = (address: string, name: string, args: unknown[], index: number) => ({
+      ...abi.encodeEventLog(abi.getEvent(name)!, args),
+      address, blockNumber: 2, index, transactionHash: id(name),
+    });
+    const logs = [
+      log(market.escrow, "JobCreated", [1, market.wallet, deployment.honest, 50, 10, id("criteria"), 1000, deployment.verifier], 0),
+      log(market.legacyEscrow, "Resolved", [1, false, false], 1),
+      log(market.escrow, "JobAccepted", [1], 2),
+    ];
+    const provider = {
+      getBlock: async () => ({ number: 2, timestamp: 2000 }),
+      getLogs: async ({ address }: { address: string }) => logs.filter((entry) => entry.address === address),
+    } as unknown as JsonRpcProvider;
+    const entries: Entry[] = [];
+    await indexChain({ ...deployment, market }, "market", provider, dir, async (message) => {
+      entries.push({ ...message, sequence: entries.length + 1, timestamp: "2000.000000000" });
+    });
+    assert.deepEqual(entries.map(e => [e.type, e.payload.escrow, e.agent, e.payload.bond]), [
+      ["JOB_CREATED", market.escrow, agentName, "10"],
+      ["VERDICT", market.legacyEscrow, oldJob.agent, "14"],
+      ["JOB_ACCEPTED", market.escrow, agentName, "10"],
+    ]);
+    const saved = JSON.parse(await readFile(cursor, "utf8"));
+    assert.deepEqual(saved.jobs["1"], oldJob);
+    assert.equal(saved.jobs[market.escrow.toLowerCase() + "/1"].accepted, true);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

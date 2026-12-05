@@ -1,4 +1,4 @@
-import { marketEscrowName } from "./escrow";
+import { marketEscrowName, marketEscrows } from "./escrow";
 import { existsSync } from "node:fs";
 import { Interface, type JsonRpcProvider } from "ethers";
 import { artifact, read, save } from "./chain";
@@ -27,8 +27,8 @@ export async function indexChain(
   if (!tip) throw Error("Confirmed chain head unavailable");
   const wallet = new Interface(artifact("PolicyWallet").abi);
   const escrow = new Interface(artifact(marketEscrowName(d.market)).abi);
-  const addresses =
-    zone === "market" ? [config.wallet, d.market.escrow] : [config.wallet];
+  const escrows = marketEscrows(d.market);
+  const addresses = zone === "market" ? [config.wallet, ...escrows] : [config.wallet];
   const names = new Map(
     [d.honest, d.rogue].map((a, i) => [
       a.toLowerCase(),
@@ -71,12 +71,16 @@ export async function indexChain(
         };
         if (type === "SPEND_BLOCKED") payload.reason = a.reason;
       } else {
+        const source = escrows.find((address) => address.toLowerCase() === log.address.toLowerCase());
+        if (!source) continue;
+        // The original contract keeps its numeric cursor keys, including those written before migration.
+        const key = d.market.legacyEscrow && source === d.market.escrow ? source.toLowerCase() + "/" + jobId : jobId;
         if (e.name === "JobCreated") {
           if (a.buyer.toLowerCase() !== d.market.wallet.toLowerCase()) continue;
           // An owner may later allowlist another worker. Preserve its address as its
           // audit identity until an authenticated ENS mapping is configured.
           const worker = names.get(a.worker.toLowerCase()) ?? a.worker;
-          state.jobs[jobId] = {
+          state.jobs[key] = {
             agent: worker,
             accepted: false,
             price: String(a.amount),
@@ -84,10 +88,10 @@ export async function indexChain(
           };
           createdByTx.set(log.transactionHash, jobId);
         }
-        const job = state.jobs[jobId];
+        const job = state.jobs[key];
         if (!job) continue;
         agent = job.agent;
-        payload = { escrow: d.market.escrow };
+        payload = { escrow: source };
         switch (e.name) {
           case "JobCreated":
             type = "JOB_CREATED";

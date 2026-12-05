@@ -74,7 +74,7 @@ async function anchor(provider: JsonRpcProvider): Promise<Anchor> {
   return { number: block.number, hash: block.hash, timestamp: block.timestamp };
 }
 
-async function transact(
+export async function transact(
   net: Network,
   step: string,
   request: TransactionRequest,

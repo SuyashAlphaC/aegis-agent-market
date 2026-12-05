@@ -1,6 +1,10 @@
 import type { Provider } from "ethers";
 import type { Deployment } from "./model";
 
+export function marketEscrows(market: Deployment["market"]) {
+  return market.legacyEscrow ? [market.legacyEscrow, market.escrow] : [market.escrow];
+}
+
 export function marketEscrowName(market: Deployment["market"]) {
   return market.escrowVersion === 2 ? "JobEscrowV2" : "JobEscrow";
 }

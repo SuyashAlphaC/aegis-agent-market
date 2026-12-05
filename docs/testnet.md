@@ -21,6 +21,18 @@ npm run verify:contracts
 
 The hosted console reads network-wide transactions directly from the public Hedera Mirror Node before project deployment. Export and publish the confirmed deployment to activate Aegis-specific wallet state, verified audit receipts and ENS profiles.
 
+## Active Hedera escrow
+
+At block 43,950,041 the owner switched the existing market wallet to `JobEscrowV2` at `0xbA4eFd736f97506af498088eA0E5DFaEc03C5466` (Hedera ID `0.0.11740311`). The policy kept its 50 HBAR daily cap, 10 HBAR per-transaction cap, expiry and two worker addresses. The two jobs on the original escrow had already settled. Their receipts and scores remain on the same HCS topic. [Deployment receipt](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xeac7ab04dec349fd23c65684057d6f9d0eb403074dc1aa07f00c5cea80d2cdb3) · [Wallet policy receipt](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xac4c4a6e36de3b43ba1b3ee404c22eaa08c61d94da57d784baaa32ef4668e0fe) · [Verified V2 source](https://sourcify.dev/server/v2/contract/296/0xbA4eFd736f97506af498088eA0E5DFaEc03C5466)
+
+The operator used the following commands for this in-place migration. The migration journals the signed creation and policy transactions, checks wallet ownership and unsettled legacy jobs, and updates the local manifest and registered agent descriptors. Running it again on the migrated directory checks the active policy. The original escrow address is retained in `market.legacyEscrow` for historical receipt checks. New verdict files are stored under the active escrow address because job numbers restart at 1.
+
+```sh
+flock -n .aegis/testnet/setup.lock flock -n .aegis/testnet/topic.lock node_modules/.bin/tsx --env-file=.env scripts/migrate-market-escrow.ts
+npm run verify:contracts
+npm run aegis -- export
+```
+
 ## Drive the market
 
 Run `npm run aegis -- watch` in one terminal to publish confirmed EVM events to HCS and project reputation from the Mirror Node into ENS. Keep one relay/writer per deployment. For a one-shot pass use `audit` followed by `reputation`; indexing Sepolia waits for finalized blocks. Mirror Node indexing and Sepolia finality introduce a visible delay.
@@ -35,7 +47,7 @@ npm run aegis -- worker rogue 2
 npm run aegis -- verify 2
 ```
 
-Replace 1 and 2 with the IDs actually returned by the buyer. The decision includes its reason, and a skipped purchase returns a null ID. The buyer requires a score of at least 40. A slashed worker may no longer qualify for a new purchase. Historical queries must end at least one minute in the past and span at most one hour. A commitment covers the account, schema and both timestamp boundaries. Transfer amounts include fees affecting the selected account. A later retry can resume an accepted job. The worker checks the Mirror data and requires at least five minutes of chain time before posting a bond. The published Hedera escrow has one deadline. Even after a timely delivery, verifier silence can transfer the bond to the buyer. On fresh V2 deployments a buyer must allow at least ten minutes when creating a job, and the contract enforces five minutes remaining at acceptance. A delivery reserves the later of the original deadline and ten minutes after submission for review. On review expiry the buyer recovers the price, the worker recovers the bond, and reputation is unaffected. Anyone can settle an expired escrow using `npm run aegis -- timeout JOB_ID`.
+Replace 1 and 2 with the IDs actually returned by the buyer. The decision includes its reason, and a skipped purchase returns a null ID. The buyer requires a score of at least 40. A slashed worker may no longer qualify for a new purchase. Historical queries must end at least one minute in the past and span at most one hour. A commitment covers the account, schema and both timestamp boundaries. Transfer amounts include fees affecting the selected account. A later retry can resume an accepted job. The worker checks the Mirror data and requires at least five minutes of chain time before posting a bond. On the active V2 escrow a buyer must allow at least ten minutes when creating a job, and the contract enforces five minutes remaining at acceptance. A delivery reserves the later of the original deadline and ten minutes after submission for review. On review expiry the buyer recovers the price, the worker recovers the bond, and reputation is unaffected. Anyone can settle an expired escrow using `npm run aegis -- timeout JOB_ID`.
 
 After the public demo, `testnet:status` can flag the rogue worker’s remaining balance as insufficient for its next 1 HBAR bond. The completed slash and refund are already final.
 
