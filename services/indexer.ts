@@ -1,3 +1,4 @@
+import { marketEscrowName } from "./escrow";
 import { existsSync } from "node:fs";
 import { Interface, type JsonRpcProvider } from "ethers";
 import { artifact, read, save } from "./chain";
@@ -25,7 +26,7 @@ export async function indexChain(
   );
   if (!tip) throw Error("Confirmed chain head unavailable");
   const wallet = new Interface(artifact("PolicyWallet").abi);
-  const escrow = new Interface(artifact("JobEscrow").abi);
+  const escrow = new Interface(artifact(marketEscrowName(d.market)).abi);
   const addresses =
     zone === "market" ? [config.wallet, d.market.escrow] : [config.wallet];
   const names = new Map(
@@ -106,6 +107,11 @@ export async function indexChain(
           case "Delivered":
             type = "DELIVERED";
             payload.deliveryHash = a.deliveryHash;
+            break;
+          case "ReviewExpired":
+            type = "REVIEW_EXPIRED";
+            payload.refunded = job.price;
+            payload.bondReturned = job.bond;
             break;
           case "Resolved":
             type = "VERDICT";

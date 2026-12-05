@@ -101,6 +101,13 @@ dd {
   align-self: stretch;
   gap: clamp(0.5rem, 2vw, 2.1rem);
 }
+.topbar .reports-nav-link {
+  align-content: center;
+  color: inherit;
+  font-size: .875rem;
+  text-decoration: none;
+}
+.topbar .reports-nav-link:hover { text-decoration: underline; }
 .topbar nav button {
   background: transparent;
   color: #d3d2d1;

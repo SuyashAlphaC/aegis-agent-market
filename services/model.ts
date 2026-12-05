@@ -41,6 +41,7 @@ export type EventType =
   | "JOB_CREATED"
   | "JOB_ACCEPTED"
   | "DELIVERED"
+  | "REVIEW_EXPIRED"
   | "VERDICT"
   | "SPEND_EXECUTED"
   | "SPEND_BLOCKED";
@@ -78,6 +79,7 @@ export function verifiedEntries(rows: Entry[]) {
           "JOB_CREATED",
           "JOB_ACCEPTED",
           "DELIVERED",
+          "REVIEW_EXPIRED",
           "VERDICT",
           "SPEND_EXECUTED",
           "SPEND_BLOCKED",
@@ -135,6 +137,7 @@ export type Deployment = {
     factory: string;
     wallet: string;
     escrow: string;
+    escrowVersion?: 1 | 2;
   };
   swaps: {
     chain: number;

@@ -305,10 +305,17 @@ export async function deployMarkets(
     marketFunding: String(marketFunding),
     swapFunding: String(swapFunding),
   };
-  type Plan = { config: typeof config; market: Anchor; swaps: Anchor };
+  // Legacy plans retain their original creation transaction and escrow bytecode on retry.
+  type Plan = {
+    escrowVersion?: 2;
+    config: typeof config;
+    market: Anchor;
+    swaps: Anchor;
+  };
   const plan = existsSync(file)
     ? read<Plan>(file)
-    : checkpoint(file, {
+    : checkpoint<Plan>(file, {
+        escrowVersion: 2,
         config,
         market: await anchor(s.market),
         swaps: await anchor(s.swaps),
@@ -340,7 +347,10 @@ export async function deployMarkets(
   };
   const decimals = local ? 18 : 8;
   const lifetime = 30 * 24 * 3600;
-  const escrow = await createContract(marketNet, "JobEscrow", verifier);
+  const escrowVersion = plan.escrowVersion ?? 1;
+  const escrow = await createContract(
+    marketNet, escrowVersion === 2 ? "JobEscrowV2" : "JobEscrow", verifier,
+  );
   const market = await prepareWallet(
     marketNet,
     buyer,
@@ -363,6 +373,7 @@ export async function deployMarkets(
     market: {
       ...market,
       escrow,
+      escrowVersion,
       chain: chains[0],
       start: plan.market.number,
       rpc: mrpc,

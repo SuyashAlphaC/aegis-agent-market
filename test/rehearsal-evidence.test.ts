@@ -27,6 +27,7 @@ test("published rehearsal links every audit record to a mined contract event and
     JOB_CREATED: "JobCreated",
     JOB_ACCEPTED: "JobAccepted",
     DELIVERED: "Delivered",
+    REVIEW_EXPIRED: "ReviewExpired",
     VERDICT: "Resolved",
   };
   assert.equal(entries.length, 12);

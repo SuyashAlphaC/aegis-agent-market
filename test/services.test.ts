@@ -3,8 +3,9 @@ import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { Interface, ZeroAddress, id, type Signer } from "ethers";
-import { evidence, verify } from "../services/agents.ts";
+import { Interface, ZeroAddress, id, type JsonRpcProvider, type Signer } from "ethers";
+import { evidence, verify, work } from "../services/agents.ts";
+import { indexChain } from "../services/indexer";
 import { artifact } from "../services/chain.ts";
 import { computeReport, readTopic } from "../services/mirror.ts";
 import {
@@ -188,6 +189,62 @@ test("HCS Mirror pagination decodes verdicts and ignores redelivery of the same 
   });
   assert.equal(calls, 2);
   assert.deepEqual(rows, [entry]);
+});
+
+test("the legacy worker declines a short remaining window before signing the bond", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "aegis-worker-window-"));
+  try {
+    const escrow = new Interface(artifact("JobEscrow").abi);
+    const job = escrow.encodeFunctionResult("jobs", [
+      deployment.market.wallet, deployment.honest, deployment.verifier, 50n, 10n,
+      evidence(dir, criteria), id("empty"), 1000n, 1n,
+    ]);
+    let sends = 0;
+    const signer = {
+      getAddress: async () => deployment.honest,
+      call: async () => job,
+      estimateGas: async () => 50_000n,
+      provider: { getBlock: async () => ({ timestamp: 701 }) },
+      sendTransaction: async () => { sends++; throw Error("Unexpected bond"); },
+    } as unknown as Signer;
+    await assert.rejects(work(deployment, signer, "1", "honest", dir,
+      async () => Response.json({ transactions: [], links: { next: null } })), /five minutes remaining/);
+    assert.equal(sends, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("indexing an expired review records the returned funds and preserves worker reputation", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "aegis-review-expiry-"));
+  try {
+    const market = { ...deployment.market, escrowVersion: 2 as const };
+    const escrow = new Interface(artifact("JobEscrowV2").abi);
+    const events: [string, unknown[]][] = [
+      ["JobCreated", [2, market.wallet, deployment.honest, 50, 10, id("criteria"), 1000, deployment.verifier]],
+      ["JobAccepted", [2]],
+      ["Delivered", [2, id("report")]],
+      ["ReviewExpired", [2]],
+    ];
+    const logs = events.map(([name, args], index) => ({
+      ...escrow.encodeEventLog(escrow.getEvent(name)!, args),
+      blockNumber: 1, index, transactionHash: id(name), address: market.escrow,
+    }));
+    const provider = {
+      getBlock: async () => ({ number: 1, timestamp: 2000 }),
+      getLogs: async ({ address }: { address: string }) => address === market.escrow ? logs : [],
+    } as unknown as JsonRpcProvider;
+    const entries: Entry[] = [];
+    await indexChain({ ...deployment, market }, "market", provider, dir, async (message) => {
+      entries.push({ ...message, sequence: entries.length + 1, timestamp: "2000.000000000" });
+    });
+    const expiry = entries.at(-1)!;
+    assert.equal(expiry.type, "REVIEW_EXPIRED");
+    assert.deepEqual(expiry.payload, { escrow: market.escrow, refunded: "50", bondReturned: "10" });
+    assert.deepEqual(reputation(entries, agentName), { score: 50, jobs: 0, passed: 0, failed: 0 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("temporary Mirror failure leaves a delivered job pending for a verifier retry", async () => {

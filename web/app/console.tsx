@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   Fragment,
   useEffect,
@@ -139,6 +140,7 @@ const eventNames: Record<string, string> = {
   JOB_CREATED: "Job created",
   JOB_ACCEPTED: "Bond posted",
   DELIVERED: "Report delivered",
+  REVIEW_EXPIRED: "Review expired · bond returned",
   VERDICT: "Verdict issued",
   SPEND_EXECUTED: "Spend executed",
   SPEND_BLOCKED: "Spend blocked",
@@ -794,6 +796,7 @@ export default function Console({
                 {item}
               </button>
             ))}
+            <Link className="reports-nav-link" href="/reports/">Reports</Link>
           </nav>
           <div className="network-tag">
             <span className="network-glyph" aria-hidden="true">

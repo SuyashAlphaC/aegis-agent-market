@@ -10,7 +10,7 @@ export const sleep = (ms: number) =>
 
 export async function localChain(
   chain: number,
-  mnemonic: string,
+  mnemonic: string | undefined,
   stop: (fn: () => void) => void,
   port?: number,
 ) {
@@ -32,8 +32,7 @@ export async function localChain(
       String(port),
       "--chain-id",
       String(chain),
-      "--mnemonic",
-      mnemonic,
+      ...(mnemonic ? ["--mnemonic", mnemonic] : ["--mnemonic-random", "12"]),
       "--silent",
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
