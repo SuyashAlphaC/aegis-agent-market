@@ -1,0 +1,35 @@
+{
+  "schema": "aegis-paid-report-ledger/v1",
+  "network": "hedera-testnet",
+  "chainId": 296,
+  "merchant": "0.0.11740486",
+  "unit": "tinybar",
+  "from": "1796449579.006503667",
+  "through": "1796471922.683548628",
+  "orders": [
+    {
+      "id": 1,
+      "kind": "team-test",
+      "revenue": 800000000,
+      "supplierExpense": 500000000,
+      "purchase": "1796461117.691462104",
+      "payout": "1796461410.739318186",
+      "settlement": "1796461449.859266334"
+    },
+    {
+      "id": 2,
+      "kind": "external-paid-test",
+      "buyerTeam": "Sovereign",
+      "revenue": 800000000,
+      "supplierExpense": 500000000,
+      "purchase": "1796471059.037251433",
+      "payout": "1796471898.676829500",
+      "settlement": "1796471922.683548628"
+    }
+  ],
+  "totals": {
+    "revenue": 1600000000,
+    "supplierExpense": 1000000000,
+    "grossMarginBeforeFees": 600000000
+  }
+}

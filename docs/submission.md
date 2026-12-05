@@ -24,6 +24,12 @@ On December 5, 2026, Sovereign, another hackathon team, used its own wallet (`0x
 
 The merchant ledger also includes order #1, an Aegis team test. [Merchant contract on HashScan](https://hashscan.io/testnet/contract/0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373)
 
+### Paid-report ledger snapshot
+
+The snapshot covers both merchant orders from deployment through order #2 settlement. Across both orders, the merchant recorded 16 test HBAR in revenue, 10 in supplier expense, and 6 in gross margin before fees. The order entries identify the team test and Sovereign’s external paid test, with receipt timestamps for purchase, payout, and settlement. `npm run reports:ledger` verifies the snapshot against the public Hedera Testnet Mirror Node. [Ledger JSON](paid-report-ledger.json)
+
+The snapshot was published to Hedera Consensus Service on Hedera Testnet topic `0.0.11749151` as message `1`. Run `npm run reports:ledger -- --verify-hcs 0.0.11749151 1` to verify the ledger accounting and compare the downloaded message with the snapshot. [HashScan topic](https://hashscan.io/testnet/topic/0.0.11749151) · [Submission receipt](https://hashscan.io/testnet/transaction/1796491528.735977193) · [Mirror Node message](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11749151/messages/1)
+
 ## Original public run on V1
 
 | Track | What ran | Evidence |
