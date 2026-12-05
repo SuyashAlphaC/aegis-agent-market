@@ -12,6 +12,7 @@
     "test:services": "tsx --test test/*.test.ts",
     "test:reports:browser": "tsx scripts/check-paid-reports.ts",
     "reports:deploy": "tsx scripts/deploy-paid-reports.ts",
+    "reports:discover": "node scripts/discover-report-agent.mjs",
     "reports:ledger": "tsx scripts/paid-report-ledger.ts",
     "typecheck": "tsc --noEmit",
     "test": "npm run test:contracts && npm run test:services && npm run typecheck",
