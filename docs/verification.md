@@ -2,6 +2,20 @@
 
 Hedera moved HashScan verification to the public Sourcify instance in May 2026. Aegis submits Solidity Standard JSON through Sourcify v2 for Hedera testnet (296) and Ethereum Sepolia (11155111). Both networks appear in Sourcify’s supported chain list with transaction tracing for factory creations. [Hedera announcement](https://hedera.com/blog/smart-contract-verification-sourcify-dev-now-supported/) · [Supported chains](https://sourcify.dev/server/chains) · [Sourcify API](https://docs.sourcify.dev/docs/api/)
 
+## Public verification records
+
+Sourcify reports exact matches for the creation and runtime bytecode of the three Hedera contracts listed below. The merchant constructor created its child escrow in the same deployment transaction.
+
+| Contract | Address on Hedera testnet | Sourcify |
+| --- | --- | --- |
+| JobEscrowV2 | `0xbA4eFd736f97506af498088eA0E5DFaEc03C5466` | [Exact match](https://repo.sourcify.dev/296/0xbA4eFd736f97506af498088eA0E5DFaEc03C5466) |
+| ReportSales | `0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373` | [Exact match](https://repo.sourcify.dev/296/0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373) |
+| ReportEscrow | `0x504915f9e5589aB851a4BC752952437BfFE0C76A` | [Exact match](https://repo.sourcify.dev/296/0x504915f9e5589aB851a4BC752952437BfFE0C76A) |
+
+The original public run also includes five source matches across Hedera and Sepolia. [Original verification records](testnet-run.json) · [V2 and Reports verification records](testnet-v2-run.json)
+
+## Verify the market wallets, factories and escrow
+
 From the deployment checkout, keep its private `.aegis/testnet/deploy-testnet` journal and the compiler configuration used to deploy. Build with Foundry, then generate and inspect the five submissions.
 
 ```sh
