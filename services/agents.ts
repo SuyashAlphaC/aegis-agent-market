@@ -1,3 +1,4 @@
+import { checkWorkWindow, marketEscrowName } from "./escrow";
 import {
   Contract,
   ZeroAddress,
@@ -154,7 +155,7 @@ export async function buy(
       "Choose a settled Mirror window ending at least 60 seconds ago",
     );
   const wallet = contract("PolicyWallet", d.market.wallet, signer);
-  const escrow = contract("JobEscrow", d.market.escrow, signer);
+  const escrow = contract(marketEscrowName(d.market), d.market.escrow, signer);
   const units = parseUnits(price, marketDecimals(d));
   if (units <= 0n) throw Error("Job price must be positive");
   const block = await signer.provider!.getBlock("latest");
@@ -214,24 +215,25 @@ export async function work(
   dir: string,
   request: typeof fetch = fetch,
 ) {
-  const escrow = contract("JobEscrow", d.market.escrow, signer);
+  const escrow = contract(marketEscrowName(d.market), d.market.escrow, signer);
   const job = await escrow.jobs(id);
   if (
     job.worker.toLowerCase() !== (await signer.getAddress()).toLowerCase() ||
     job.buyer.toLowerCase() !== d.market.wallet.toLowerCase()
   )
     throw Error("Job does not belong to this market and worker");
+  if (job.state !== 1n && job.state !== 2n) throw Error("Job is no longer open for delivery");
   const criteria = loadObject<Criteria>(dir, job.criteriaHash);
+  const report = await computeReport(criteria, d.mirror, request);
   if (job.state === 1n) {
     const value = relayValue(d, job.bond);
     // Hedera checks the worker can cover the entire gas limit alongside the bond.
     const estimate = await escrow.accept.estimateGas(id, { value });
+    await checkWorkWindow(job.deadline, signer.provider!);
     await mined(
       escrow.accept(id, { value, gasLimit: estimate + estimate / 4n }),
     );
-  } else if (job.state !== 2n)
-    throw Error("Job is no longer open for delivery");
-  const report = await computeReport(criteria, d.mirror, request);
+  }
   if (role === "rogue")
     report.netTinybar = String(BigInt(report.netTinybar) + 700000000n);
   const hash = evidence(dir, report);
@@ -280,7 +282,7 @@ export async function verify(
   request: typeof fetch = fetch,
 ) {
   id = BigInt(id).toString();
-  const escrow = contract("JobEscrow", d.market.escrow, signer);
+  const escrow = contract(marketEscrowName(d.market), d.market.escrow, signer);
   const job = await escrow.jobs(id);
   const settled = job.state === 4n || job.state === 5n;
   if (

@@ -1,3 +1,4 @@
+import { marketEscrowName } from "../services/escrow";
 import { Wallet, parseEther } from "ethers";
 import { existsSync, mkdirSync, cpSync } from "node:fs";
 import { createTopic, hcsPublisher } from "../services/hcs";
@@ -214,7 +215,7 @@ async function main() {
           (
             await mined(
               contract(
-                "JobEscrow",
+                marketEscrowName(d.market),
                 d.market.escrow,
                 marketKey("BUYER"),
               ).claimTimeout(arg, gas),

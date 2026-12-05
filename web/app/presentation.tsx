@@ -239,7 +239,7 @@ export default function Presentation({
     [
       "02",
       "Independent verification",
-      "The verifier repeats the committed query and compares the result with the delivered report.",
+      "One trusted verifier decides each verdict. It can reject a correct report and award the bond to the buyer.",
       data.auditReady
         ? data.events.filter((e) => e.type === "VERDICT").length + " verdicts"
         : "Awaiting Aegis audit topic",
