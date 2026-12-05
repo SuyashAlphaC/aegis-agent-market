@@ -1,3 +1,4 @@
+import { marketEscrowName } from "../services/escrow";
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, readdirSync } from "node:fs";
@@ -112,7 +113,7 @@ async function main() {
     return readTopic(mirror.url, d.topic);
   };
   const wallet = contract("PolicyWallet", d.market.wallet, ownerM);
-  const escrow = contract("JobEscrow", d.market.escrow, ownerM);
+  const escrow = contract(marketEscrowName(d.market), d.market.escrow, ownerM);
   const opening = await market.getBalance(d.market.wallet);
   const price = parseEther("5");
   async function job(role: "honest" | "rogue") {
@@ -216,6 +217,8 @@ async function main() {
   );
   const details = (e: Entry) => {
     switch (e.type) {
+      case "REVIEW_EXPIRED":
+        return "Review expired. The buyer recovered the price and the worker recovered the bond.";
       case "VERDICT":
         return e.payload.passed
           ? "Report matches the Mirror Node recomputation. Worker received 5 HBAR and its 1 HBAR bond."

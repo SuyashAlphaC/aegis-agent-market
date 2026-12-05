@@ -1,3 +1,4 @@
+import { marketEscrowName } from "../services/escrow";
 import {
   Interface,
   Transaction,
@@ -17,7 +18,7 @@ import { provider, read, save } from "../services/chain";
 import type { Deployment } from "../services/model";
 
 const server = "https://sourcify.dev/server/v2";
-type Name = "PolicyWallet" | "PolicyWalletFactory" | "JobEscrow";
+type Name = "PolicyWallet" | "PolicyWalletFactory" | "JobEscrow" | "JobEscrowV2";
 type Zone = "market" | "swaps";
 type Artifact = {
   abi: InterfaceAbi;
@@ -80,7 +81,7 @@ async function preflight(
 ) {
   const net = d[zone];
   const address = getAddress(
-    name === "JobEscrow"
+    (name === "JobEscrow" || name === "JobEscrowV2")
       ? d.market.escrow
       : name === "PolicyWallet"
         ? net.wallet
@@ -146,7 +147,7 @@ async function preflight(
       getAddress(receipt.contractAddress) !== address
     )
       throw Error("Creation receipt address differs for " + address);
-    if (name === "JobEscrow") {
+    if (name === "JobEscrow" || name === "JobEscrowV2") {
       const verifier = getAddress(d.verifier);
       if ((await getImmutable("trustedVerifier")) !== verifier)
         throw Error("Escrow verifier differs");
@@ -267,7 +268,7 @@ async function main() {
     try {
       const contracts: Name[] =
         zone === "market"
-          ? ["JobEscrow", "PolicyWalletFactory", "PolicyWallet"]
+          ? [marketEscrowName(d.market), "PolicyWalletFactory", "PolicyWallet"]
           : ["PolicyWalletFactory", "PolicyWallet"];
       for (const name of contracts) {
         const target = await preflight(dir, d, zone, name, rpc);

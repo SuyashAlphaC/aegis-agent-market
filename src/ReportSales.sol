@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
+import {DeadlineEscrow} from "./JobEscrowV2.sol";
 import {ReportEscrow} from "./ReportEscrow.sol";
 
 /// @notice Fixed-price merchant for historical Hedera testnet net-HBAR reports.
@@ -80,22 +81,23 @@ contract ReportSales {
     function settle(uint256 id) external {
         Order storage order = orders[id];
         if (order.customer == address(0) || order.settled) revert WrongState();
-        ReportEscrow.State state = escrow.stateOf(id);
-        if (state == ReportEscrow.State.Created || state == ReportEscrow.State.Accepted || state == ReportEscrow.State.Submitted) {
-            escrow.claimTimeout(id);
-            state = ReportEscrow.State.TimedOut;
-        }
+        // Mark settlement before timeout payouts can invoke a recipient. A revert rolls this back.
         order.settled = true;
-        if (state == ReportEscrow.State.Passed) {
+        DeadlineEscrow.State state = escrow.stateOf(id);
+        if (state == DeadlineEscrow.State.Created || state == DeadlineEscrow.State.Accepted || state == DeadlineEscrow.State.Submitted) {
+            escrow.claimTimeout(id);
+            state = escrow.stateOf(id);
+        }
+        if (state == DeadlineEscrow.State.Passed) {
             settledRevenue += price;
             settledSupplierCost += supplierCost;
             withdrawable += price - supplierCost;
             emit Settled(id, true, price, supplierCost, 0);
             return;
         }
-        if (state != ReportEscrow.State.Failed && state != ReportEscrow.State.TimedOut) revert WrongState();
+        if (state != DeadlineEscrow.State.Failed && state != DeadlineEscrow.State.TimedOut && state != DeadlineEscrow.State.Unreviewed) revert WrongState();
         if (escrow.credits(address(this)) > 0) escrow.claimFor(address(this));
-        order.refund = price + escrow.postedBond(id);
+        order.refund = state == DeadlineEscrow.State.Unreviewed ? price : price + escrow.postedBond(id);
         emit Settled(id, false, 0, 0, order.refund);
     }
 

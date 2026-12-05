@@ -26,6 +26,7 @@ const salesAbi = [
 const escrowAbi = [
   "function trustedVerifier() view returns (address)",
   "function jobs(uint256) view returns (address buyer,address worker,address verifier,uint256 amount,uint256 bond,bytes32 criteriaHash,bytes32 deliveryHash,uint64 deadline,uint8 state)",
+  "function reviewDeadline(uint256) view returns (uint256)",
   "function results(uint256) view returns (uint64 transactions,int256 netTinybar)",
   "function accept(uint256 id) payable",
   "function submitReport(uint256 id,uint64 transactions,int256 netTinybar)",

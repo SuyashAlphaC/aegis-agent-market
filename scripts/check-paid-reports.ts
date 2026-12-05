@@ -267,7 +267,14 @@ try {
   await buyerPage.getByRole("button", { name: "Buy another report" }).click();
   await submitPayment(buyerPage);
   await expectOrder(buyerPage, 3);
-  await rpc.send("evm_increaseTime", [1800]);
+  const deadline3 = (await escrow.jobs(3)).deadline;
+  await rpc.send("evm_setNextBlockTimestamp", [Number(deadline3) - 290]);
+  await rpc.send("evm_mine", []);
+  const lateWorker = await open(worker.address, 3);
+  await connect(lateWorker, worker.address);
+  await lateWorker.getByText(/acceptance window closed/).waitFor();
+  assert.equal(await lateWorker.getByRole("button", { name: /Accept and bond/ }).count(), 0);
+  await rpc.send("evm_setNextBlockTimestamp", [Number(deadline3)]);
   await rpc.send("evm_mine", []);
   await buyerPage.getByRole("button", { name: "Refresh", exact: true }).click();
   await buyerPage.getByRole("button", { name: "Settle order" }).click();
@@ -275,6 +282,30 @@ try {
   assert.equal((await sales.orders(3)).refund, price);
   await buyerPage.getByRole("button", { name: "Claim refund" }).click();
   await buyerPage.getByText("Timed out · Refunded", { exact: true }).waitFor();
+
+  await buyerPage.getByRole("button", { name: "Buy another report" }).click();
+  await submitPayment(buyerPage);
+  await expectOrder(buyerPage, 4);
+  await (await workerEscrow.accept(4, { value: parseEther("1") })).wait();
+  const deadline4 = (await escrow.jobs(4)).deadline;
+  await rpc.send("evm_setNextBlockTimestamp", [Number(deadline4) - 2]);
+  await (await workerEscrow.submitReport(4, 2, -1_112_568)).wait();
+  await rpc.send("evm_setNextBlockTimestamp", [Number(deadline4)]);
+  await rpc.send("evm_mine", []);
+  const reviewing = await open(verifier.address, 4);
+  await connect(reviewing, verifier.address);
+  await reviewing.getByRole("button", { name: "Verify and resolve" }).waitFor();
+  assert.equal(await reviewing.getByRole("button", { name: "Settle order" }).count(), 0);
+  const bondedBalance = await rpc.getBalance(worker.address);
+  await rpc.send("evm_setNextBlockTimestamp", [Number(await escrow.reviewDeadline(4))]);
+  await rpc.send("evm_mine", []);
+  await buyerPage.getByRole("button", { name: "Refresh", exact: true }).click();
+  await buyerPage.getByRole("button", { name: "Settle order" }).click();
+  await buyerPage.getByText("Review expired · bond returned · Refund ready", { exact: true }).waitFor();
+  assert.equal(await rpc.getBalance(worker.address), bondedBalance + parseEther("1"));
+  assert.equal((await sales.orders(4)).refund, price);
+  await buyerPage.getByRole("button", { name: "Claim refund" }).click();
+  await buyerPage.getByText("Review expired · bond returned · Refunded", { exact: true }).waitFor();
 
   const ownerPage = await open(owner.address, 1);
   await connect(ownerPage, owner.address);
@@ -287,7 +318,7 @@ try {
   assert.equal(await rpc.getBalance(address), 0n);
   assert.equal(await rpc.getBalance(await escrow.getAddress()), 0n);
   assert.deepEqual(pageErrors, []);
-  console.log("Paid report browser rehearsal passed. One verified sale, one rejected delivery with bond refunded, one timeout with full refund, and merchant margin withdrawn.");
+  console.log("Paid report browser rehearsal passed. One verified sale, one rejected delivery with bond refunded, one missed acceptance, one expired review with the bond returned, and merchant margin withdrawn.");
   console.log("Local settled revenue 8 ETH, supplier cost 5 ETH, gross margin 3 ETH before network fees.");
 } catch (error) {
   for (const page of activePages.filter((candidate) => !candidate.isClosed())) {

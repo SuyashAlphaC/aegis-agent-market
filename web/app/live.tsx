@@ -341,6 +341,7 @@ const auditLogs = new Interface([
   "event JobCreated(uint256 indexed jobId,address indexed buyer,address indexed worker,uint256 amount,uint256 bond,bytes32 criteriaHash,uint64 deadline,address verifier)",
   "event JobAccepted(uint256 indexed jobId)",
   "event Delivered(uint256 indexed jobId,bytes32 deliveryHash)",
+  "event ReviewExpired(uint256 indexed jobId)",
   "event Resolved(uint256 indexed jobId,bool verdict,bool timedOut)",
 ]);
 const eventNames = {
@@ -349,6 +350,7 @@ const eventNames = {
   JOB_CREATED: "JobCreated",
   JOB_ACCEPTED: "JobAccepted",
   DELIVERED: "Delivered",
+  REVIEW_EXPIRED: "ReviewExpired",
   VERDICT: "Resolved",
 };
 async function confirmedAudit(

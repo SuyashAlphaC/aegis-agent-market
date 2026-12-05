@@ -3,6 +3,7 @@
 import { BrowserProvider, JsonRpcProvider, ZeroAddress, ZeroHash, getAddress, isError, type Eip1193Provider, type TransactionResponse } from "ethers";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { checkWorkWindow, hasWorkWindow } from "../../../services/escrow";
 import { computeReport, publicMirror } from "../../../services/mirror";
 import { criteriaFor, deliveryDigest, formatPayment, hederaTestnet, matchesDelivery, orderTerms, relayValue, rehearsalChain, reportMarket, reportEscrow, reportSales, termsDigest, testnetRpc } from "../../../services/paid-reports";
 import type { Criteria } from "../../../services/model";
@@ -28,12 +29,13 @@ type Order = {
   refund: bigint;
   bond: bigint;
   deadline: bigint;
+  reviewDeadline: bigint;
   state: number;
   deliveryHash: string;
   result: { transactions: bigint; netTinybar: bigint } | null;
 };
 
-const labels = ["Unknown order", "Waiting for worker", "In progress", "Waiting for verification", "Verified", "Rejected", "Timed out"];
+const labels = ["Unknown order", "Waiting for worker", "In progress", "Waiting for verification", "Verified", "Rejected", "Timed out", "Review expired · bond returned"];
 const configuredMarket = process.env.NEXT_PUBLIC_REPORT_SALES ?? "";
 const same = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 
@@ -106,7 +108,7 @@ export default function Reports() {
       if (resuming) id = String(recovered);
       let selected: Order | undefined;
       if (id) {
-        const [row, job, result] = await Promise.all([sales.orders(id, at), escrow.jobs(id, at), escrow.results(id, at)]);
+        const [row, job, result, reviewDeadline] = await Promise.all([sales.orders(id, at), escrow.jobs(id, at), escrow.results(id, at), escrow.reviewDeadline(id, at)]);
         if (same(row.customer, ZeroAddress)) throw Error("Order does not exist on this report contract.");
         const criteria = criteriaFor(row.account, row.start, row.end);
         if (!same(job.buyer, address) || termsDigest(criteria) !== job.criteriaHash) throw Error("Order criteria do not match the escrow commitment.");
@@ -114,7 +116,7 @@ export default function Reports() {
           throw Error("Stored results do not match the escrow commitment.");
         selected = {
           id: BigInt(id), customer: row.customer, criteria, settled: row.settled, refund: row.refund,
-          bond: job.bond, deadline: job.deadline, state: Number(job.state), deliveryHash: job.deliveryHash,
+          bond: job.bond, deadline: job.deadline, reviewDeadline, state: Number(job.state), deliveryHash: job.deliveryHash,
           result: job.deliveryHash === ZeroHash ? null : { transactions: result.transactions, netTinybar: result.netTinybar },
         };
       }
@@ -282,6 +284,7 @@ export default function Reports() {
         if (action === "accept") {
           orderTerms(criteria);
           await computeReport(criteria, publicMirror);
+          await checkWorkWindow(order.deadline, provider);
           response = await escrow.accept(id, { ...options, value: relayValue(order.bond, chain) });
         } else if (action === "deliver") {
           const report = await computeReport(criteria, publicMirror);
@@ -303,7 +306,7 @@ export default function Reports() {
     });
   }
 
-  const expired = order && headTime >= order.deadline;
+  const expired = order && headTime >= (order.state === 3 ? order.reviewDeadline : order.deadline);
   const settledResult = order?.state === 4 ? order.result : null;
   const hashscan = chain === hederaTestnet ? "https://hashscan.io/testnet" : "";
 
@@ -357,12 +360,14 @@ export default function Reports() {
                 <dt>Start</dt><dd>{order.criteria.start}</dd>
                 <dt>End</dt><dd>{order.criteria.end}</dd>
                 <dt>Buyer</dt><dd>{order.customer}</dd>
-                <dt>Deadline</dt><dd>{new Date(Number(order.deadline) * 1000).toLocaleString()}</dd>
+                <dt>Delivery deadline</dt><dd>{new Date(Number(order.deadline) * 1000).toLocaleString()}</dd>
+                {order.reviewDeadline > 0n && <><dt>Review deadline</dt><dd>{new Date(Number(order.reviewDeadline) * 1000).toLocaleString()}</dd></>}
                 {order.refund > 0n && <><dt>Refund</dt><dd>{amount(order.refund)}</dd></>}
               </dl>
+              {order.state === 1 && !expired && !hasWorkWindow(order.deadline, headTime) && <p>The acceptance window closed five minutes before delivery is due.</p>}
               <div className="reports-actions">
                 <button type="button" disabled={!!busy} onClick={() => void run("Refreshing order", () => load(marketAddress, String(order.id)))}>Refresh</button>
-                {actor && same(actor, market.worker) && !expired && order.state === 1 && <button type="button" disabled={!!busy} onClick={() => void orderAction("accept")}>Accept and bond {amount(order.bond)}</button>}
+                {actor && same(actor, market.worker) && hasWorkWindow(order.deadline, headTime) && order.state === 1 && <button type="button" disabled={!!busy} onClick={() => void orderAction("accept")}>Accept and bond {amount(order.bond)}</button>}
                 {actor && same(actor, market.worker) && !expired && order.state === 2 && <button type="button" disabled={!!busy} onClick={() => void orderAction("deliver")}>Compute and submit</button>}
                 {actor && same(actor, market.verifier) && !expired && order.state === 3 && <button type="button" disabled={!!busy} onClick={() => void orderAction("verify")}>Verify and resolve</button>}
                 {actor && !order.settled && (order.state >= 4 || expired) && <button type="button" disabled={!!busy} onClick={() => void orderAction("settle")}>Settle order</button>}
