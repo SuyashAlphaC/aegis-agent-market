@@ -1,12 +1,26 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { chapters, useScrollScenes } from "./scroll-scenes";
+import { memo, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  CLOSING_START,
+  OPENING_END,
+  TIMELINE_END,
+  chapters,
+  useScrollScenes,
+} from "./scroll-scenes";
+import ParticleFigure from "./particle-figure";
 import type { Ledger } from "./ledger";
 import type { ConsoleData } from "./console";
 import "./presentation.css";
 
-export type WorkspaceView = "Overview" | "Activity" | "Agents" | "Policy";
+export type WorkspaceView =
+  | "Overview"
+  | "Activity"
+  | "Agents"
+  | "Policy"
+  | "Reports";
 const mediaRoot = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/visuals/";
 function Art({ name, className = "" }: { name: string; className?: string }) {
   return (
@@ -18,18 +32,26 @@ function Art({ name, className = "" }: { name: string; className?: string }) {
     />
   );
 }
-export function Brand({ onClick }: { onClick: () => void }) {
+/** Home link; on the home page it rewinds the presentation instead. */
+export function Brand() {
+  const pathname = usePathname();
   return (
-    <button
+    <Link
+      href="/"
       className="ae-brand"
-      onClick={onClick}
       aria-label="Aegis presentation"
+      onClick={(e) => {
+        if (pathname === "/") {
+          e.preventDefault();
+          window.scrollTo({ top: 0, behavior: "instant" });
+        }
+      }}
     >
       <span aria-hidden="true" className="ae-symbol" />
       <span>
         Aegis<sup>™</sup>
       </span>
-    </button>
+    </Link>
   );
 }
 function Word({ className = "" }: { className?: string }) {
@@ -59,7 +81,7 @@ function Ruler({ n }: { n: string }) {
     </span>
   );
 }
-function Phone({ data, ledger }: { data: ConsoleData; ledger: Ledger }) {
+const Phone = memo(function Phone({ data, ledger }: { data: ConsoleData; ledger: Ledger }) {
   const entries = [...data.events].sort((a, b) => a.sequence - b.sequence);
   const verified = entries.filter((e) => e.verdict === true).length;
   const rows = ledger.rows;
@@ -90,7 +112,18 @@ function Phone({ data, ledger }: { data: ConsoleData; ledger: Ledger }) {
       <div className="device-status">
         <b>{useNetwork ? "HEDERA" : "AEGIS"}</b>
         <i />
-        <span className="phone-radio">▴ ▰</span>
+        <span className="phone-radio" aria-hidden="true">
+          <svg className="status-wifi" viewBox="0 0 16 12">
+            <path d="M8 11.2 5.6 8.6a3.4 3.4 0 0 1 4.8 0Z" />
+            <path d="M3.4 6.4a6.5 6.5 0 0 1 9.2 0" />
+            <path d="M1.2 4.1a9.6 9.6 0 0 1 13.6 0" />
+          </svg>
+          <svg className="status-battery" viewBox="0 0 26 12">
+            <rect x="0.75" y="0.75" width="21.5" height="10.5" rx="3" />
+            <rect className="level" x="2.6" y="2.6" width="14" height="6.8" rx="1.4" />
+            <path className="cap" d="M24 4.2v3.6a1.9 1.9 0 0 0 0-3.6Z" />
+          </svg>
+        </span>
       </div>
       <div className="device-pages">
         <div className="device-page">
@@ -101,7 +134,7 @@ function Phone({ data, ledger }: { data: ConsoleData; ledger: Ledger }) {
               Assessment <span>••</span>
             </div>
             <div className="mini-scan">
-              <Art name="sentinel" />
+              <Art name="helo" />
             </div>
             <div className="phone-metric">
               {data.policy?.balance ?? "—"}{" "}
@@ -129,10 +162,10 @@ function Phone({ data, ledger }: { data: ConsoleData; ledger: Ledger }) {
                 strokeWidth=".7"
               />
               {samples.length > 0 && (
-                <path d={points + " V84H8Z"} fill="#f6a376" opacity=".2" />
+                <path d={points + " V84H8Z"} fill="#8fb8f5" opacity=".2" />
               )}
               {samples.length > 0 && (
-                <path d={points} stroke="#d74a1d" fill="none" strokeWidth="2" />
+                <path d={points} stroke="#0459d0" fill="none" strokeWidth="2" />
               )}
             </svg>
             <div className="chart-axis">
@@ -165,36 +198,152 @@ function Phone({ data, ledger }: { data: ConsoleData; ledger: Ledger }) {
           </ul>
         </div>
       </div>
-      <div className="phone-bar">
-        <span>⌂</span>
-        <span>▤</span>
-        <span>◎</span>
-        <b>+</b>
+      {/* Standard three-button navigation: back, home, recents. */}
+      <div className="phone-bar" aria-hidden="true">
+        <svg viewBox="0 0 24 24">
+          <path d="M16 5.5v13L6 12Z" />
+        </svg>
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="6.5" />
+        </svg>
+        <svg viewBox="0 0 24 24">
+          <rect x="6" y="6" width="12" height="12" rx="1.8" />
+        </svg>
       </div>
-      <i className="home-indicator" />
     </div>
   );
-}
-function Rays() {
+});
+const openingRange = { start: 0, stop: OPENING_END };
+const closingRange = { start: CLOSING_START, stop: TIMELINE_END };
+/** Chapters that belong to the opening stage (the last one plays at the end). */
+const openingChapters = chapters.filter((c) => c.time < OPENING_END).length;
+
+/** Where each menu entry leads, with a one-line description. */
+const destinations: { name: WorkspaceView; href: string; note: string }[] = [
+  { name: "Overview", href: "/overview/", note: "Spending limits and audit outcomes" },
+  { name: "Activity", href: "/activity/", note: "Every job, verdict and spend" },
+  { name: "Agents", href: "/agents/", note: "Portable agent reputations" },
+  { name: "Policy", href: "/policy/", note: "What the agent may spend" },
+  { name: "Reports", href: "/reports/", note: "Buy a verified account report" },
+];
+
+/**
+ * The closing scene, straight after the agents scene: a ring loads around
+ * the Aegis mark, then the mark moves aside and the menu appears.
+ */
+export const Closing = memo(function Closing() {
+  const stage = useRef<HTMLElement>(null);
+  const { chapter } = useScrollScenes(stage, closingRange);
+  // The menu is only focusable once it has faded in.
+  const [menuReady, setMenuReady] = useState(false);
+  useEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const read = () => setMenuReady(Number(el.dataset.progress ?? 0) >= 0.93);
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(el, { attributes: true, attributeFilter: ["data-progress"] });
+    return () => watch.disconnect();
+  }, []);
   return (
-    <svg className="radial-rays" viewBox="0 0 500 500" aria-hidden="true">
-      {Array.from({ length: 72 }, (_, i) => {
-        const angle = (i * Math.PI) / 36;
-        const radius = 119 + ((i * 29) % 17) * 5 + (i % 9 === 0 ? 45 : 0);
-        const x = (r: number) => (250 + Math.cos(angle) * r).toFixed(3);
-        const y = (r: number) => (250 + Math.sin(angle) * r).toFixed(3);
-        return (
-          <g key={i}>
-            <line x1={x(73)} y1={y(73)} x2={x(radius)} y2={y(radius)} />
-            <circle cx={x(radius)} cy={y(radius)} r={i % 6 === 0 ? 1.8 : 0.8} />
-          </g>
-        );
-      })}
-      <circle cx="250" cy="250" r="73" fill="none" />
-    </svg>
+    <div className="landing-scroll closing-scroll">
+      <section
+        ref={stage}
+        className="film-stage closing-stage"
+        aria-label="Aegis closing scene"
+        data-chapter={chapter}
+      >
+        <div className="radial-scene" aria-hidden="true">
+          <LoadingRings />
+          <div className="radial-hub">
+            {/* The Aegis mark lights up blue as the ring loads. */}
+            <div className="radial-core aegis-mark">
+              <span className="mark-symbol" />
+              <b className="mark-word">
+                Aegis<sup>™</sup>
+              </b>
+            </div>
+          </div>
+        </div>
+        <nav className="closing-menu" aria-label="Explore Aegis" inert={!menuReady}>
+          {destinations.map((d, i) => (
+            <Link key={d.name} href={d.href} className="closing-link">
+              <span className="closing-index">{String(i + 1).padStart(2, "0")}</span>
+              <span className="closing-name">{d.name}</span>
+              <span className="closing-note">{d.note}</span>
+              <span className="closing-arrow" aria-hidden="true">
+                →
+              </span>
+            </Link>
+          ))}
+        </nav>
+      </section>
+    </div>
+  );
+});
+
+/** Site navigation: every entry is its own page. */
+function SiteNav() {
+  const pathname = usePathname().replace(/\/?$/, "/");
+  return (
+    <nav className="site-nav" aria-label="Quick access">
+      {destinations.map((d) => (
+        <Link
+          key={d.name}
+          href={d.href}
+          aria-current={pathname === d.href ? "page" : undefined}
+        >
+          {d.name}
+        </Link>
+      ))}
+    </nav>
   );
 }
-export default function Presentation({
+
+/** The fixed header shared by the presentation and every console page. */
+export function SiteHeader({ chapter }: { chapter?: number }) {
+  return (
+    <header className="site-header" data-chapter={chapter}>
+      <Brand />
+      <SiteNav />
+      <Link href="/overview/" className="site-cta">
+        Open console
+      </Link>
+    </header>
+  );
+}
+
+/** Icons for the dark-scene boxes: wallet, verification, settlement. */
+const noteIcons = [
+  <svg key="wallet" viewBox="0 0 16 16" aria-hidden="true">
+    <circle cx="8" cy="8" r="5.6" fill="none" strokeWidth="1.6" />
+    <circle cx="8" cy="8" r="2.6" />
+  </svg>,
+  <svg key="verify" viewBox="0 0 16 16" aria-hidden="true">
+    <rect x="2.6" y="2.6" width="10.8" height="10.8" fill="none" strokeWidth="1.6" />
+    <rect x="2.6" y="2.6" width="5.4" height="10.8" />
+  </svg>,
+  <svg key="settle" viewBox="0 0 16 16" aria-hidden="true">
+    {[3, 6.75, 10.5].flatMap((y) =>
+      [3, 6.75, 10.5].map((x) => <rect key={x + "-" + y} x={x} y={y} width="2.5" height="2.5" />),
+    )}
+  </svg>,
+];
+
+/**
+ * A loading ring around the Aegis mark: it draws one lap from 12 o'clock,
+ * driven by the scroll timeline.
+ */
+const LoadingRings = memo(function LoadingRings() {
+  return (
+    <svg className="loading-rings" viewBox="-140 -140 280 280" aria-hidden="true">
+      <g transform="rotate(-90)">
+        <circle className="ring-arc ring-arc-0" r={80} pathLength={100} />
+      </g>
+    </svg>
+  );
+});
+export default memo(function Presentation({
   data,
   ledger,
   open,
@@ -205,27 +354,36 @@ export default function Presentation({
   open: (view: WorkspaceView) => void;
   profile: (name: string) => void;
 }) {
-  const stage = useRef<HTMLElement>(null),
-    counter = useRef<HTMLOutputElement>(null);
-  const { chapter, seek } = useScrollScenes(stage, counter);
-  const [menu, setMenu] = useState(false);
-  const menuButton = useRef<HTMLButtonElement>(null),
-    menuBox = useRef<HTMLElement>(null);
-  function closeMenu() {
-    setMenu(false);
-    menuButton.current?.focus({ preventScroll: true });
-  }
-  function chapterTo(i: number) {
-    setMenu(false);
-    seek(chapters[Math.max(0, Math.min(i, chapters.length - 1))].time);
-  }
+  const stage = useRef<HTMLElement>(null);
+  const { chapter, seek } = useScrollScenes(stage, openingRange);
+  const chapterRef = useRef(chapter);
+  chapterRef.current = chapter;
   useEffect(() => {
-    if (menu)
-      menuBox.current
-        ?.querySelector<HTMLButtonElement>("button")
-        ?.focus({ preventScroll: true });
-  }, [menu]);
-  const auditSource = data.topic ? data.network : "Hedera testnet";
+    // Arrow keys step through chapters while the presentation is on screen,
+    // including when focus sits in the fixed site header.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      const track = stage.current?.parentElement;
+      if (!track || track.getBoundingClientRect().bottom <= window.innerHeight)
+        return;
+      e.preventDefault();
+      seek(
+        chapters[
+          Math.max(
+            0,
+            Math.min(
+              chapterRef.current + (e.key === "ArrowRight" ? 1 : -1),
+              openingChapters - 1,
+            ),
+          )
+        ].time,
+      );
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [seek]);
   const policy = data.policy;
   const stories = [
     [
@@ -256,50 +414,27 @@ export default function Presentation({
   ];
   return (
     <div className="landing-scroll">
+      <SiteHeader chapter={chapter} />
       <main
         ref={stage}
         className="film-stage"
         aria-label="Aegis landing page"
         data-chapter={chapter}
-        onKeyDown={(e) => {
-          if (menu && e.key === "Escape") {
-            e.preventDefault();
-            closeMenu();
-            return;
-          }
-          if (menu) return;
-          if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-            e.preventDefault();
-            chapterTo(chapter + (e.key === "ArrowRight" ? 1 : -1));
-          }
-        }}
       >
         <h1 className="film-sr">Aegis agent market</h1>
         <button className="film-skip" onClick={() => open("Overview")}>
           Skip to console
         </button>
-        <div className="paper-grid" aria-hidden="true">
-          <i className="draft-ring ring-outer" />
-          <i className="draft-ring ring-left" />
-          <i className="draft-ring ring-small" />
-          <i className="draft-ring ring-right" />
-        </div>
-        <div className="red-track" aria-hidden="true">
-          <div className="track-circle" />
-          <i className="signal-line signal-l">
-            <b />
-          </i>
-          <i className="signal-line signal-r">
-            <b />
-          </i>
-        </div>
         <div className="hero-figure" aria-hidden="true">
-          <Art name="sentinel" />
+          <ParticleFigure
+            src={mediaRoot + "sentinel-blue.webp"}
+            timeline={OPENING_END}
+          />
         </div>
-        <div className="hero-copy" inert={chapter > 1 || menu}>
+        <div className="hero-copy" inert={chapter !== 1}>
           <button className="spec-note note-a" onClick={() => open("Policy")}>
             <Ruler n="01" />
-            <strong>/A wallet that limits what an agent can spend.</strong>
+            <strong>A wallet that limits what an agent can spend.</strong>
             <span className="spec-extra">
               The owner sets the cap, expiry, and approved counterparties.
             </span>
@@ -312,7 +447,7 @@ export default function Presentation({
             <span className="spec-extra">Every outcome leaves a receipt.</span>
           </button>
         </div>
-        <div className="device-anchor" inert={chapter !== 1 || menu}>
+        <div className="device-anchor" inert={chapter !== 1}>
           <div className="device-motion">
             <div aria-hidden="true" style={{ height: "100%" }}>
               <Phone data={data} ledger={ledger} />
@@ -329,41 +464,11 @@ export default function Presentation({
         </div>
 
         <div className="night-wipe" aria-hidden="true" />
-        <div className="night-scene" aria-hidden="true">
-          <div className="night-grid" />
-          <div className="night-orbit" />
-          <div className="night-axis" />
-        </div>
-        <div className="sphere-anchor" aria-hidden="true">
-          <div className="sphere-motion">
-            <div className="glass-sphere">
-              <i className="glass-glint" />
-              <i className="glass-glint glint-small" />
-              <i className="orbital-band" />
-              <i className="orbital-disk" />
-              <Art name="cortex" className="sphere-brain" />
-              <i className="orbital-pin" />
-              <i className="orbit-chip">
-                <span />
-              </i>
-            </div>
-          </div>
-        </div>
-        <div className="orbit-notes" aria-hidden="true">
-          {stories.map(([num, title, description, metric], i) => (
-            <div key={num} className={"orbit-note orbit-note-" + i}>
-              <div className="orbit-index">{["◉", "◧", "▦"][i]}</div>
-              <h2>{title}</h2>
-              <p>{description}</p>
-              <small>{metric}</small>
-            </div>
-          ))}
-        </div>
 
         <section
           className="agent-scene"
           aria-label="Agents"
-          inert={chapter !== 3 || menu}
+          inert={chapter !== 3}
         >
           <h2>
             How agents use
@@ -402,9 +507,8 @@ export default function Presentation({
           </div>
         </section>
         <div className="record-scene" aria-hidden="true">
-          <div className="record-orbit" />
           <Word className="record-word" />
-          <p>
+          <p className="record-copy">
             A portable record of agent work,
             <br />
             from spending policy to settlement.
@@ -413,119 +517,18 @@ export default function Presentation({
               ? data.events.length + " audit entries."
               : "Inspect the live network ledger."}
           </p>
-          <div className="record-cross" />
-          <Art name="cortex" />
-        </div>
-        <div className="radial-scene" aria-hidden="true">
-          <Rays />
-          <Art name="hand" className="scan-hand" />
-          <div className="end-monogram">
-            A<small>g</small>
-          </div>
-          <div className="radial-hub">
-            <Art name="cortex" className="radial-core" />
-          </div>
-          <span className="radial-label rad-l">POLICY</span>
-          <span className="radial-label rad-r">ESCROW</span>
-          <span className="radial-label rad-b">VERDICT</span>
-          <output ref={counter} aria-label="Page scroll progress">
-            000%
-          </output>
-        </div>
-
-        <header className="film-header">
-          <Brand
-            onClick={() => {
-              setMenu(false);
-              seek(0);
-            }}
-          />
-          <div className="film-header-actions">
-            <button
-              ref={menuButton}
-              className="film-menu-btn"
-              aria-expanded={menu}
-              aria-controls="film-menu"
-              onClick={() => (menu ? closeMenu() : setMenu(true))}
-            >
-              <i />
-              {menu ? "Close" : "Menu"}
-            </button>
-            <button className="console-cta" onClick={() => open("Overview")}>
-              Open console
-            </button>
-          </div>
-        </header>
-        {menu && (
-          <>
-            <button
-              className="menu-scrim"
-              aria-label="Close navigation"
-              tabIndex={-1}
-              onClick={closeMenu}
-            />
-            <nav
-              id="film-menu"
-              ref={menuBox}
-              className="film-menu"
-              aria-label="Presentation navigation"
-            >
-              <small>Workspace</small>
-              <div className="workspace-menu">
-                {(["Overview", "Activity", "Agents", "Policy"] as const).map(
-                  (v) => (
-                    <button key={v} onClick={() => open(v)}>
-                      {v}
-                    </button>
-                  ),
-                )}
+          <div className="orbit-notes">
+            {stories.map(([num, title, description, metric], i) => (
+              <div key={num} className={"orbit-note orbit-note-" + i}>
+                <div className="orbit-index">{noteIcons[i]}</div>
+                <h2>{title}</h2>
+                <p>{description}</p>
+                <small>{metric}</small>
               </div>
-              <small>Chapters</small>
-              {chapters.map((c, i) => (
-                <button
-                  key={c.name}
-                  className="chapter-choice"
-                  onClick={() => {
-                    chapterTo(i);
-                    menuButton.current?.focus();
-                  }}
-                  aria-current={chapter === i ? "step" : undefined}
-                >
-                  <span>{c.name}</span>
-                  <span aria-hidden="true">
-                    {String(i + 1).padStart(2, "0")}
-                  </span>
-                </button>
-              ))}
-            </nav>
-          </>
-        )}
-        <button
-          className="film-evidence"
-          hidden={chapter === 0 || chapter === 5 || menu}
-          onClick={() =>
-            open(
-              chapter === 1 ? "Policy" : chapter === 3 ? "Agents" : "Activity",
-            )
-          }
-        >
-          <i aria-hidden="true" />
-          <span>
-            <small>{auditSource}</small>
-            {chapter === 1
-              ? "Inspect wallet"
-              : chapter === 3
-                ? "Agent directory"
-                : "Inspect audit"}
-          </span>
-        </button>
-        <div className="scroll-guide">
-          <span aria-hidden="true">↕</span>
-          <span>Scroll to explore</span>
-          <i aria-hidden="true" />
-          <span>{String(chapter + 1).padStart(2, "0")} / 06</span>
+            ))}
+          </div>
         </div>
       </main>
     </div>
   );
-}
+});
