@@ -1,4 +1,4 @@
-import { AbiCoder, Contract, formatUnits, keccak256, type ContractRunner } from "ethers";
+import { AbiCoder, Contract, ZeroAddress, getAddress, isAddress, formatUnits, keccak256, type ContractRunner } from "ethers";
 import { validateCriteria } from "./mirror";
 import { digest, type Criteria, type Report } from "./model";
 
@@ -16,7 +16,8 @@ const salesAbi = [
   "function settledRevenue() view returns (uint256)",
   "function settledSupplierCost() view returns (uint256)",
   "function orders(uint256) view returns (address customer,uint64 account,uint64 start,uint64 end,bool settled,uint256 refund)",
-  "function purchase(uint64 account,uint64 start,uint64 end) payable returns (uint256)",
+  "function purchase(uint64 account,uint64 start,uint64 end,bytes32 requestId) payable returns (uint256)",
+  "function orderForRequest(address customer,bytes32 requestId) view returns (uint256)",
   "function settle(uint256 id)",
   "function claimRefund(uint256 id,address destination)",
   "function withdraw(address destination,uint256 amount)",
@@ -37,6 +38,17 @@ export const reportEscrow = (address: string, runner: ContractRunner) => new Con
 const maxUint64 = 2n ** 64n - 1n;
 const coder = AbiCoder.defaultAbiCoder();
 
+export function reportMarket(address: string, network: bigint, configured: string) {
+  if (network !== rehearsalChain) {
+    if (network !== hederaTestnet || !isAddress(configured) || getAddress(configured) === ZeroAddress)
+      throw Error("Paid reports are unavailable until the operator configures the Hedera testnet merchant.");
+    if (!isAddress(address) || getAddress(address) !== getAddress(configured))
+      throw Error("This link points to a different merchant. Open the configured report contract to continue.");
+  }
+  if (!isAddress(address) || getAddress(address) === ZeroAddress) throw Error("Enter a valid ReportSales contract address.");
+  return getAddress(address);
+}
+
 export function orderTerms(criteria: Criteria) {
   validateCriteria(criteria);
   const terms = [
@@ -44,7 +56,7 @@ export function orderTerms(criteria: Criteria) {
     BigInt(criteria.start.replace(".", "")),
     BigInt(criteria.end.replace(".", "")),
   ] as const;
-  if (terms.some((field) => field > maxUint64)) throw Error("Account or time exceeds the supported range.");
+  if (terms[0] >= 2n ** 38n || terms.some((field) => field > maxUint64)) throw Error("Account or time exceeds the supported range.");
   return terms;
 }
 

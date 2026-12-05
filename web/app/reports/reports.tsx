@@ -1,11 +1,12 @@
 "use client";
 
-import { BrowserProvider, JsonRpcProvider, ZeroAddress, ZeroHash, getAddress, isAddress, type Eip1193Provider, type TransactionResponse } from "ethers";
+import { BrowserProvider, JsonRpcProvider, ZeroAddress, ZeroHash, getAddress, isError, type Eip1193Provider, type TransactionResponse } from "ethers";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { computeReport, publicMirror } from "../../../services/mirror";
-import { criteriaFor, deliveryDigest, formatPayment, hederaTestnet, matchesDelivery, orderTerms, relayValue, rehearsalChain, reportEscrow, reportSales, termsDigest, testnetRpc } from "../../../services/paid-reports";
+import { criteriaFor, deliveryDigest, formatPayment, hederaTestnet, matchesDelivery, orderTerms, relayValue, rehearsalChain, reportMarket, reportEscrow, reportSales, termsDigest, testnetRpc } from "../../../services/paid-reports";
 import type { Criteria } from "../../../services/model";
+import { paymentKey, startPayment, readPayment, clearPayment, type Payment } from "./payment";
 import "./reports.css";
 
 type Market = {
@@ -48,6 +49,12 @@ function termsTimestamp(value: string) {
   return BigInt(time) * 1_000_000n;
 }
 
+function checkoutCriteria(data: FormData) {
+  const account = String(data.get("account")).trim();
+  if (!/^0\.0\.[1-9]\d*$/.test(account)) throw Error("Enter a Hedera account ID in the form 0.0.123.");
+  return criteriaFor(BigInt(account.slice(4)), termsTimestamp(String(data.get("start"))), termsTimestamp(String(data.get("end"))));
+}
+
 function message(error: unknown) {
   if (typeof error === "object" && error && "shortMessage" in error && typeof error.shortMessage === "string") return error.shortMessage;
   return error instanceof Error ? error.message : String(error);
@@ -66,11 +73,13 @@ export default function Reports() {
   const [error, setError] = useState("");
   const [txHash, setTxHash] = useState("");
   const [headTime, setHeadTime] = useState(0n);
+  const [pending, setPending] = useState<Payment | null>(null);
+  const running = useRef(false);
   const unit = chain === hederaTestnet ? "test HBAR" : "local ETH";
   const amount = (value: bigint) => `${formatPayment(value, chain)} ${unit}`;
 
-  async function load(address: string, id: string, network = chain) {
-    if (!isAddress(address) || same(address, ZeroAddress)) throw Error("Enter a valid ReportSales contract address.");
+  async function load(address: string, id: string, network = chain, completedOrder?: bigint) {
+    address = reportMarket(address, network, configuredMarket);
     if (id && (!/^[1-9][0-9]*$/.test(id) || BigInt(id) >= 2n ** 256n)) throw Error("Enter a positive order ID.");
     const provider = network === rehearsalChain ? injected() : new JsonRpcProvider(testnetRpc, 296, { batchMaxCount: 1 });
     try {
@@ -86,6 +95,15 @@ export default function Reports() {
       ]);
       const escrow = reportEscrow(escrowAddress, provider);
       const verifier: string = await escrow.trustedVerifier(at);
+      const key = paymentKey(network, address);
+      let payment = readPayment(key);
+      const recovered: bigint = payment ? await sales.orderForRequest(payment.customer, payment.requestId, at) : 0n;
+      if (payment && completedOrder === recovered) {
+        clearPayment(key, payment);
+        payment = null;
+      }
+      const resuming = !!payment && !id && recovered > 0n;
+      if (resuming) id = String(recovered);
       let selected: Order | undefined;
       if (id) {
         const [row, job, result] = await Promise.all([sales.orders(id, at), escrow.jobs(id, at), escrow.results(id, at)]);
@@ -100,7 +118,15 @@ export default function Reports() {
           result: job.deliveryHash === ZeroHash ? null : { transactions: result.transactions, netTinybar: result.netTinybar },
         };
       }
-      setMarketAddress(getAddress(address));
+      const paidOrder = selected?.id === recovered ? selected : undefined;
+      if (payment && paidOrder) {
+        if (!same(paidOrder.customer, payment.customer) || termsDigest(paidOrder.criteria) !== termsDigest(payment.criteria))
+          throw Error("The confirmed order does not match this payment.");
+        if (resuming) setNotice(`Order ${id} paid. Share this page with the report operator.`);
+      }
+      setMarketInput(address);
+      setOrderInput(id);
+      setMarketAddress(address);
       setMarket({ escrow: escrowAddress, owner, worker, verifier, price, cost, revenue, expense, withdrawable });
       setHeadTime(BigInt(head.timestamp));
       setOrder(selected);
@@ -109,18 +135,21 @@ export default function Reports() {
       if (id) url.searchParams.set("order", id);
       else url.searchParams.delete("order");
       history.replaceState(null, "", url);
+      setPending(paidOrder ? null : payment);
     } finally {
       provider.destroy();
     }
   }
 
   async function run(label: string, action: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true;
     setBusy(label);
     setError("");
     setNotice("");
     try { await action(); }
     catch (failure) { setError(message(failure)); }
-    finally { setBusy(""); }
+    finally { running.current = false; setBusy(""); }
   }
 
   useEffect(() => {
@@ -130,9 +159,9 @@ export default function Reports() {
     const address = query.get("sales") ?? configuredMarket;
     const id = query.get("order") ?? "";
     setChain(selectedChain);
-    setMarketInput(address);
+    setMarketInput(selectedChain === rehearsalChain ? address : configuredMarket);
     setOrderInput(id);
-    if (address) void run("Loading reports", () => load(address, id, selectedChain));
+    void run("Loading reports", () => load(address, id, selectedChain));
     // The initial URL is read after hydration. Further navigation uses the order form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -162,29 +191,81 @@ export default function Reports() {
     return receipt;
   }
 
-  function purchase(data: FormData) {
-    if (!market) return;
+  function invalidateLookup() {
+    setMarket(undefined);
+    setOrder(undefined);
+    setMarketAddress("");
+    setPending(null);
+    setTxHash("");
+    setNotice("");
+    setError("");
+  }
+
+  function purchase(input: FormData | Payment) {
+    if (!market || !same(marketInput.trim(), marketAddress) || order) return;
     return run("Buying report", async () => {
-      const account = String(data.get("account")).trim();
-      if (!/^0\.0\.[1-9]\d*$/.test(account)) throw Error("Enter a Hedera account ID in the form 0.0.123.");
-      const terms = orderTerms(criteriaFor(BigInt(account.slice(4)), termsTimestamp(String(data.get("start"))), termsTimestamp(String(data.get("end")))));
-      if (terms[2] + 300_000_000_000n > BigInt(Date.now()) * 1_000_000n) throw Error("Choose an end time at least five minutes in the past.");
-      const { provider, signer } = await wallet();
-      try {
-        const buyer = await signer.getAddress();
-        setActor(buyer);
-        if ([market.owner, market.worker, market.verifier].some((role) => same(role, buyer))) throw Error("Use a separate customer wallet to purchase a report.");
-        const sales = reportSales(marketAddress, signer);
-        const receipt = await confirm(await sales.purchase(...terms, { value: relayValue(market.price, chain), chainId: chain }));
-        const purchaseLog = receipt.logs.filter((log) => same(log.address, marketAddress)).map((log) => sales.interface.parseLog(log)).find((log) => log?.name === "Purchased");
-        if (!purchaseLog) throw Error("Payment confirmed but the order event is missing. Check the transaction before trying again.");
-        const id = String(purchaseLog.args.id);
-        setOrderInput(id);
-        setNotice(`Order ${id} paid. Share this page with the report operator.`);
-        await load(marketAddress, id);
-      } finally { provider.destroy(); }
+      const key = paymentKey(chain, marketAddress);
+      await navigator.locks.request(key, { ifAvailable: true }, async (lock) => {
+        if (!lock) throw Error("Another tab is processing this payment. Check its status before continuing.");
+        const existing = readPayment(key);
+        // A fresh form in a second tab may have been opened before the first tab paid.
+        const fresh = input instanceof FormData;
+        if ((fresh && existing) || (!fresh && existing?.requestId !== input.requestId)) {
+          await load(marketAddress, "");
+          return;
+        }
+        const criteria = fresh ? checkoutCriteria(input) : input.criteria;
+        const terms = orderTerms(criteria);
+        if (terms[2] + 300_000_000_000n > BigInt(Date.now()) * 1_000_000n) throw Error("Choose an end time at least five minutes in the past.");
+        const { provider, signer } = await wallet();
+        try {
+          const buyer = await signer.getAddress();
+          setActor(buyer);
+          if ([market.owner, market.worker, market.verifier].some((role) => same(role, buyer))) throw Error("Use a separate customer wallet to purchase a report.");
+          if (existing && !same(buyer, existing.customer)) throw Error("Reconnect the wallet that started this payment.");
+          const sales = reportSales(marketAddress, signer);
+          if (existing && await sales.orderForRequest(buyer, existing.requestId)) {
+            await load(marketAddress, "");
+            return;
+          }
+          if (existing?.hash) {
+            const previous = await provider.getTransaction(existing.hash);
+            if (previous && (previous.blockNumber === null || (await provider.getTransactionReceipt(existing.hash))?.status === 1)) {
+              setNotice("The original transaction is awaiting confirmation of its order.");
+              return;
+            }
+          }
+          const payment = existing ?? startPayment(key, buyer, criteria);
+          setPending(payment);
+          let tx: TransactionResponse;
+          try {
+            tx = await sales.purchase(...terms, payment.requestId, { value: relayValue(market.price, chain), chainId: chain });
+          } catch (failure) {
+            const beforeBroadcast = isError(failure, "ACTION_REJECTED") || isError(failure, "INSUFFICIENT_FUNDS")
+              || (isError(failure, "CALL_EXCEPTION") && failure.action === "estimateGas");
+            if (!existing && beforeBroadcast) {
+              clearPayment(key, payment);
+              setPending(null);
+            }
+            throw failure;
+          }
+          const submitted = { ...payment, hash: tx.hash };
+          localStorage.setItem(key, JSON.stringify(submitted));
+          setPending(submitted);
+          setTxHash(tx.hash);
+          await load(marketAddress, "");
+        } finally { provider.destroy(); }
+      });
     });
   }
+
+  useEffect(() => {
+    if (!pending || order || busy || !marketAddress) return;
+    const timer = window.setTimeout(() => void run("Checking payment", () => load(marketAddress, "")), 8000);
+    return () => window.clearTimeout(timer);
+    // Each completed read schedules the next check while this checkout is pending.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, order, busy, marketAddress]);
 
   function orderAction(action: "accept" | "deliver" | "verify" | "settle" | "refund") {
     if (!market || !order) return;
@@ -199,6 +280,8 @@ export default function Reports() {
         const options = { chainId: chain };
         let response: TransactionResponse;
         if (action === "accept") {
+          orderTerms(criteria);
+          await computeReport(criteria, publicMirror);
           response = await escrow.accept(id, { ...options, value: relayValue(order.bond, chain) });
         } else if (action === "deliver") {
           const report = await computeReport(criteria, publicMirror);
@@ -224,6 +307,8 @@ export default function Reports() {
   const settledResult = order?.state === 4 ? order.result : null;
   const hashscan = chain === hederaTestnet ? "https://hashscan.io/testnet" : "";
 
+  const displayHash = (!order && pending?.hash) || txHash;
+
   function download() {
     if (!order || !settledResult || !market) return;
     const payload = JSON.stringify({ network: String(chain), sales: marketAddress, escrow: market.escrow, order: String(order.id), criteria: order.criteria, criteriaHash: termsDigest(order.criteria), deliveryHash: order.deliveryHash, transactions: String(settledResult.transactions), netTinybar: String(settledResult.netTinybar) }, null, 2);
@@ -248,17 +333,18 @@ export default function Reports() {
       </div>
       <form className="reports-panel reports-lookup" onSubmit={(event) => {
         event.preventDefault();
-        void run("Loading reports", async () => { await load(marketInput.trim(), orderInput.trim()); setTxHash(""); });
+        invalidateLookup();
+        void run("Loading reports", () => load(marketInput.trim(), orderInput.trim()));
       }}>
-        <label>Report contract<input value={marketInput} onChange={(event) => setMarketInput(event.target.value)} placeholder="0x…" required /></label>
-        <label>Order ID<input inputMode="numeric" value={orderInput} onChange={(event) => setOrderInput(event.target.value)} placeholder="Optional" /></label>
-        <button type="submit" disabled={!!busy}>Open</button>
+        <label>Report contract<input value={marketInput} readOnly={chain !== rehearsalChain} disabled={!!busy} onChange={(event) => { invalidateLookup(); setMarketInput(event.target.value); }} placeholder="0x…" required /></label>
+        <label>Order ID<input inputMode="numeric" value={orderInput} disabled={!!busy} onChange={(event) => { invalidateLookup(); setOrderInput(event.target.value); }} placeholder="Optional" /></label>
+        <button type="submit" disabled={!!busy || !marketInput}>Open</button>
       </form>
       <div className="reports-status" aria-live="polite">
         {busy && <p role="status">{busy}…</p>}
         {error && <p role="alert">{error}</p>}
         {!busy && notice && <p>{notice}</p>}
-        {txHash && (hashscan ? <a href={`${hashscan}/transaction/${txHash}`} target="_blank" rel="noreferrer">View transaction on HashScan</a> : <p className="mono">Transaction {txHash}</p>)}
+        {displayHash && (hashscan ? <a href={`${hashscan}/transaction/${displayHash}`} target="_blank" rel="noreferrer">View transaction on HashScan</a> : <p className="mono">Transaction {displayHash}</p>)}
       </div>
       {market && (
         <div className="reports-grid">
@@ -299,7 +385,16 @@ export default function Reports() {
                   </div>
                 </div>
               )}
-              <button className="reports-text-button" type="button" disabled={!!busy} onClick={() => void run("Opening checkout", async () => { await load(marketAddress, ""); setOrderInput(""); setTxHash(""); })}>Buy another report</button>
+              <button className="reports-text-button" type="button" disabled={!!busy} onClick={() => void run("Opening checkout", async () => { await load(marketAddress, "", chain, order.id); setTxHash(""); })}>Buy another report</button>
+            </section>
+          ) : pending ? (
+            <section className="reports-panel">
+              <h2>Pending payment</h2>
+              <p>Checking for your order for {pending.criteria.account}. If your wallet dropped or declined the transaction, retry with the same payment reference.</p>
+              <div className="reports-actions">
+                <button type="button" disabled={!!busy} onClick={() => void run("Checking payment", () => load(marketAddress, ""))}>Check payment</button>
+                <button type="button" disabled={!!busy} onClick={() => void purchase(pending)}>Retry same payment</button>
+              </div>
             </section>
           ) : (
             <form className="reports-panel reports-checkout" onSubmit={(event) => { event.preventDefault(); void purchase(new FormData(event.currentTarget)); }}>
@@ -323,7 +418,6 @@ export default function Reports() {
               <dt>Gross margin before fees</dt><dd>{amount(market.revenue - market.expense)}</dd>
               <dt>Available to withdraw</dt><dd>{amount(market.withdrawable)}</dd>
             </dl>
-            {hashscan && <a href={`${hashscan}/contract/${marketAddress}`} target="_blank" rel="noreferrer">View merchant on HashScan</a>}
             {actor && same(actor, market.owner) && market.withdrawable > 0n && (
               <button type="button" disabled={!!busy} onClick={() => void run("Withdrawing margin", async () => {
                 const { provider, signer } = await wallet();
