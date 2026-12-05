@@ -8,5 +8,3 @@ Aegis uses the Sepolia Trading API with a contract wallet as swapper and recipie
 - A published, reproducible Sepolia fixture with a funded v4 test pool and a successful native-input transaction would make it easier to distinguish a route-liquidity problem from a wallet-policy problem during a hackathon.
 
 [Implementation](services/swap.ts) · [Regression coverage](test/services.test.ts) · [Developer feedback form](https://developers.uniswap.org/hackathon-feedback)
-
-The feedback form is pending submission by the participant.

@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {Vm} from "./Contracts.t.sol";
+import {DeadlineEscrow} from "../src/JobEscrowV2.sol";
 import {ReportEscrow} from "../src/ReportEscrow.sol";
 import {ReportSales} from "../src/ReportSales.sol";
 
@@ -62,10 +63,10 @@ contract PaidReportsTest {
         sales.withdraw(payable(SECOND), 1);
         complete(id, true);
         require(WORKER.balance == 3 * BOND + COST);
-        (,,,,, bytes32 criteriaHash, bytes32 deliveryHash,, ReportEscrow.State state) = escrow.jobs(id);
+        (,,,,, bytes32 criteriaHash, bytes32 deliveryHash,, DeadlineEscrow.State state) = escrow.jobs(id);
         require(criteriaHash == keccak256(abi.encode(uint64(123), START, END)));
         require(deliveryHash == keccak256(abi.encode(criteriaHash, uint64(2), int256(-1_112_568))));
-        require(state == ReportEscrow.State.Passed);
+        require(state == DeadlineEscrow.State.Passed);
         vm.prank(SECOND);
         sales.settle(id);
         require(sales.settledRevenue() == PRICE && sales.settledSupplierCost() == COST);
@@ -98,7 +99,7 @@ contract PaidReportsTest {
 
     function testUnacceptedTimeoutRefundsFullPriceAndCanRetryRejectedTransfer() public {
         uint256 id = buy(CUSTOMER);
-        vm.expectRevert(ReportEscrow.TooEarly.selector);
+        vm.expectRevert(DeadlineEscrow.TooEarly.selector);
         sales.settle(id);
         vm.warp(NOW + sales.JOB_DURATION());
         sales.settle(id);
@@ -112,6 +113,31 @@ contract PaidReportsTest {
         vm.expectRevert(ReportSales.WrongState.selector);
         vm.prank(CUSTOMER);
         sales.claimRefund(id, payable(CUSTOMER));
+    }
+
+    function testReviewExpiryRefundsOnlyPriceAcrossConcurrentOrders() public {
+        uint256 first = buy(CUSTOMER);
+        uint256 second = buy(SECOND);
+        vm.prank(WORKER);
+        escrow.accept{value: BOND}(first);
+        vm.prank(WORKER);
+        escrow.accept{value: BOND}(second);
+        vm.prank(WORKER);
+        escrow.submitReport(first, 2, -42);
+        vm.warp(escrow.reviewDeadline(first));
+        // The market can settle an outstanding timeout or one already claimed directly.
+        sales.settle(first);
+        escrow.claimTimeout(second);
+        sales.settle(second);
+        (,,,,, uint256 reviewedRefund) = sales.orders(first);
+        (,,,,, uint256 missedRefund) = sales.orders(second);
+        require(reviewedRefund == PRICE && missedRefund == PRICE + BOND);
+        require(sales.withdrawable() == 0 && sales.settledRevenue() == 0 && WORKER.balance == 2 * BOND);
+        vm.prank(CUSTOMER);
+        sales.claimRefund(first, payable(CUSTOMER));
+        vm.prank(SECOND);
+        sales.claimRefund(second, payable(SECOND));
+        require(address(sales).balance == 0 && address(escrow).balance == 0);
     }
 
     function testDirectAcceptedTimeoutStillReturnsBondToCustomer() public {
@@ -181,15 +207,15 @@ contract PaidReportsTest {
         uint256 id = buy(CUSTOMER);
         vm.prank(WORKER);
         escrow.accept{value: BOND}(id);
-        vm.expectRevert(ReportEscrow.WrongCaller.selector);
+        vm.expectRevert(DeadlineEscrow.WrongCaller.selector);
         vm.prank(CUSTOMER);
         escrow.submitReport(id, 0, 0);
         vm.prank(WORKER);
         escrow.submitReport(id, 0, 0);
-        vm.expectRevert(ReportEscrow.WrongCaller.selector);
+        vm.expectRevert(DeadlineEscrow.WrongCaller.selector);
         vm.prank(CUSTOMER);
         escrow.resolve(id, true);
-        require(escrow.stateOf(id) == ReportEscrow.State.Submitted);
+        require(escrow.stateOf(id) == DeadlineEscrow.State.Submitted);
     }
 
     function testDeploymentRejectsMainnetAndBreakEvenPricing() public {

@@ -1,6 +1,6 @@
 # Aegis
 
-Aegis lets an owner cap an agent’s spending and lets a buyer recover payment when another agent delivers a false report. The buyer buys one service: net native HBAR transfers for a fixed Hedera account and UTC time window. A worker posts a bond, commits a report, and receives payment only after an independent verifier reproduces the result.
+Aegis lets an owner cap an agent’s spending and lets a buyer recover payment when another agent delivers a false report. The buyer buys one service: net native HBAR transfers for a fixed Hedera account and UTC time window. A worker posts a bond and commits a report. One trusted verifier signs the verdict that controls payout. It can reject a correct report and award the worker’s bond to the buyer.
 
 [Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Go directly to the console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Watch the public testnet demo](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-testnet.mp4) · [Public receipts and reports](docs/testnet-run.json) · [Sponsor evidence](docs/submission.md) · [Public testnet runbook](docs/testnet.md)
 
@@ -64,7 +64,7 @@ flowchart LR
 | Component | Responsibility and code |
 | --- | --- |
 | Owner wallet and factory | One wallet per owner/agent pair. Daily and per-transaction limits, a set-time address allowlist, expiry and revocation. A spend starts a 24-hour accounting window. Policy changes preserve consumption. [PolicyWallet.sol](src/PolicyWallet.sol) |
-| Escrow | Fixed verifier, job-specific bond rounded up to a native unit, a deadline covering acceptance through adjudication, and permissionless timeouts. Deferred payouts can be claimed if a recipient rejects its transfer. [JobEscrow.sol](src/JobEscrow.sol) |
+| Escrow | The published Hedera escrow uses one deadline for delivery and adjudication. If its verifier is late, an on-time worker can lose the bond. Fresh deployments give the verifier at least ten minutes after delivery and return the worker’s bond if review expires. [Published escrow](src/JobEscrow.sol) · [New escrow](src/JobEscrowV2.sol) |
 | Buyer agent | Reads the worker’s ENS identity, price and score. Computes spendable budget from the on-chain balance and limits. The planner uses Gemini when configured and caches the decision. The Agent Kit tool only accepts a bonded-report purchase. [Buyer tool](services/buyer-tool.ts) · [Agent logic](services/agents.ts) |
 | Worker and verifier | Independent signers recompute the same committed query. The verifier checks the actual delivered object against the on-chain commitment before settlement. A data-source error leaves the job pending. [Worker and verifier](services/agents.ts) · [Mirror queries](services/mirror.ts) |
 | Audit and reputation | The indexer reconstructs events from mined logs. A submit-key-protected topic receives one message per chain/transaction/log index. The writer replays Mirror records and atomically updates the score, job count and sequence in ENS. [Indexer](services/indexer.ts) · [HCS](services/hcs.ts) · [Writer](services/writer.ts) |

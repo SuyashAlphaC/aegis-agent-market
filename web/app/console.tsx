@@ -140,6 +140,7 @@ const eventNames: Record<string, string> = {
   JOB_CREATED: "Job created",
   JOB_ACCEPTED: "Bond posted",
   DELIVERED: "Report delivered",
+  REVIEW_EXPIRED: "Review expired · bond returned",
   VERDICT: "Verdict issued",
   SPEND_EXECUTED: "Spend executed",
   SPEND_BLOCKED: "Spend blocked",
