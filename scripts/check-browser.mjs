@@ -49,11 +49,14 @@ try {
   }, d.market.rpc);
   await page.goto(new URL("?mode=live", site).href);
   await page.getByRole("heading", { name: "Operations overview" }).waitFor();
-  await page.getByRole("button", { name: "Activity", exact: true }).click();
-  await page.getByLabel("Event type").selectOption("SPEND_BLOCKED");
+  await page.getByRole("link", { name: "Activity", exact: true }).click();
+  await page.getByRole("heading", { name: "Audit activity" }).waitFor();
+  await page.getByRole("group", { name: "Event type" })
+    .getByRole("button", { name: /^Spend blocked/ }).click();
   await page.locator(".event-row").click();
   await page.getByText(/NOT_ALLOWLISTED/).waitFor();
-  await page.getByRole("button", { name: "Policy", exact: true }).click();
+  await page.getByRole("link", { name: "Policy", exact: true }).click();
+  await page.getByRole("heading", { name: "Wallet policy" }).waitFor();
   const cap = page.getByLabel(/^Daily cap/);
   await cap.fill("45");
   await page

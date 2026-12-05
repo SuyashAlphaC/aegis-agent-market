@@ -2,12 +2,14 @@
 
 import { BrowserProvider, JsonRpcProvider, ZeroAddress, ZeroHash, getAddress, isError, type Eip1193Provider, type TransactionResponse } from "ethers";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { checkWorkWindow, hasWorkWindow } from "../../../services/escrow";
 import { computeReport, publicMirror } from "../../../services/mirror";
 import { criteriaFor, deliveryDigest, formatPayment, hederaTestnet, matchesDelivery, orderTerms, relayValue, rehearsalChain, reportMarket, reportEscrow, reportSales, termsDigest, testnetRpc } from "../../../services/paid-reports";
 import type { Criteria } from "../../../services/model";
 import { paymentKey, startPayment, readPayment, clearPayment, type Payment } from "./payment";
+import { BrandLink } from "../ui";
+import "../workspace.css";
 import "./reports.css";
 
 type Market = {
@@ -62,7 +64,35 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-export default function Reports() {
+function localInput(ms: number) {
+  const date = new Date(Math.floor(ms / 1000) * 1000);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+}
+
+function OrderProgress({ state, settled }: { state: number; settled: boolean }) {
+  const failed = state === 5 || state === 6;
+  const steps = [
+    { label: "Paid", done: state >= 1 },
+    { label: "Bonded", done: state >= 2 },
+    { label: "Delivered", done: state >= 3 && state !== 6 },
+    // The status line already names the outcome; the icon shows pass or fail.
+    { label: "Verdict", done: state >= 4, failed },
+    { label: "Settled", done: settled },
+  ];
+  const current = steps.findIndex((step) => !step.done);
+  return (
+    <ol className="order-progress" aria-label="Order progress">
+      {steps.map((step, i) => (
+        <li key={step.label} className={step.failed && step.done ? "failed" : step.done ? "done" : i === current ? "current" : ""} aria-current={i === current ? "step" : undefined}>
+          <i aria-hidden="true">{step.failed && step.done ? "×" : step.done ? "✓" : i + 1}</i>
+          <span>{step.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Reports({ embedded = false }: { embedded?: boolean }) {
   const [chain, setChain] = useState(hederaTestnet);
   const [marketInput, setMarketInput] = useState(configuredMarket);
   const [marketAddress, setMarketAddress] = useState("");
@@ -311,6 +341,7 @@ export default function Reports() {
   const hashscan = chain === hederaTestnet ? "https://hashscan.io/testnet" : "";
 
   const displayHash = (!order && pending?.hash) || txHash;
+  const Root = embedded ? "div" : "main";
 
   function download() {
     if (!order || !settledResult || !market) return;
@@ -324,16 +355,36 @@ export default function Reports() {
   }
 
   return (
-    <main className="paid-reports">
-      <header className="reports-header">
-        <Link href="/">Aegis</Link>
-        <span>{chain === hederaTestnet ? "Hedera testnet" : "Local rehearsal"}</span>
-        <button type="button" onClick={() => void connect()} disabled={!!busy} title={actor || undefined}>{actor ? `${actor.slice(0, 6)}…${actor.slice(-4)}` : "Connect wallet"}</button>
-      </header>
-      <div className="reports-intro">
-        <h1>Account reports</h1>
-        <p>Buy a verified report on how much HBAR entered or left an account during a specific period.</p>
+    <Root className={"paid-reports" + (embedded ? " embedded" : "")}>
+      {!embedded && (
+        <header className="reports-header">
+          <BrandLink />
+          <nav className="reports-nav" aria-label="Site">
+            <Link href="/#console">Overview</Link>
+            <Link href="/#activity">Activity</Link>
+            <Link href="/#agents">Agents</Link>
+            <Link href="/#policy">Policy</Link>
+            <span aria-current="page">Reports</span>
+          </nav>
+        </header>
+      )}
+      {!embedded && (
+        <div className="reports-intro">
+          <p className="eyebrow">Paid reports</p>
+          <h1>Account reports</h1>
+          <p>Buy a verified report on how much HBAR entered or left an account during a specific period.</p>
+        </div>
+      )}
+      <div className="reports-toolbar">
+        <span className="reports-network"><i aria-hidden="true" />{chain === hederaTestnet ? "Hedera testnet" : "Local rehearsal"}</span>
+        <button type="button" className="reports-wallet" onClick={() => void connect()} disabled={!!busy} title={actor || undefined}>{actor ? `${actor.slice(0, 6)}…${actor.slice(-4)}` : "Connect wallet"}</button>
       </div>
+      <ol className="reports-steps" aria-label="How a paid report works">
+        <li><b>1</b><span><strong>Pay</strong>Choose an account and a time window. Payment is held in escrow.</span></li>
+        <li><b>2</b><span><strong>Bond</strong>A worker posts a bond and computes the report from Mirror Node.</span></li>
+        <li><b>3</b><span><strong>Verify</strong>An independent verifier recomputes and checks the result.</span></li>
+        <li><b>4</b><span><strong>Settle</strong>Verified work is paid. A failed report refunds you and the bond.</span></li>
+      </ol>
       <form className="reports-panel reports-lookup" onSubmit={(event) => {
         event.preventDefault();
         invalidateLookup();
@@ -354,6 +405,7 @@ export default function Reports() {
           {order ? (
             <section className="reports-panel">
               <h2>Order #{String(order.id)}</h2>
+              <OrderProgress state={order.state} settled={order.settled} />
               <p className="reports-state">{labels[order.state]}{order.settled && order.state !== 4 ? (order.refund > 0n ? " · Refund ready" : " · Refunded") : ""}</p>
               <dl className="reports-facts">
                 <dt>Account</dt><dd>{order.criteria.account}</dd>
@@ -404,7 +456,18 @@ export default function Reports() {
           ) : (
             <form className="reports-panel reports-checkout" onSubmit={(event) => { event.preventDefault(); void purchase(new FormData(event.currentTarget)); }}>
               <h2>Buy a report</h2>
-              <label>Hedera account ID<input name="account" placeholder="0.0.123" required /></label>
+              <label>Hedera account ID<input name="account" placeholder="0.0.123" autoComplete="off" spellCheck={false} required /></label>
+              <div className="reports-presets" role="group" aria-label="Quick time window">
+                {([["Last 15 min", 15], ["Last 30 min", 30], ["Last hour", 60]] as const).map(([text, minutes]) => (
+                  <button key={text} type="button" className="chip" onClick={(event) => {
+                    const form = event.currentTarget.form;
+                    if (!form) return;
+                    const end = Date.now() - 6 * 60_000;
+                    (form.elements.namedItem("start") as HTMLInputElement).value = localInput(end - minutes * 60_000);
+                    (form.elements.namedItem("end") as HTMLInputElement).value = localInput(end);
+                  }}>{text}</button>
+                ))}
+              </div>
               <div className="reports-dates">
                 <label>Start (local time)<input name="start" type="datetime-local" step="1" required /></label>
                 <label>End (local time)<input name="end" type="datetime-local" step="1" required /></label>
@@ -440,6 +503,9 @@ export default function Reports() {
           </aside>
         </div>
       )}
-    </main>
+    </Root>
   );
 }
+
+// Memoised so live console refreshes never re-render the checkout.
+export default memo(Reports);

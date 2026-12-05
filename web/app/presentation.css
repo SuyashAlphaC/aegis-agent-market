@@ -2,10 +2,8 @@
   --paper: #c9c7c5;
   --graphite: #100f0f;
   --linework: rgba(35, 28, 27, 0.25);
-  --red: #c40022;
+  --red: #0459d0;
   --inset: clamp(15px, 2.15vw, 38px);
-  --left-travel: -6cqh;
-  --right-travel: 24cqh;
   --step: min(11.55vw, 15.45svh);
   position: relative;
   isolation: isolate;
@@ -31,7 +29,7 @@
 }
 .film-stage button:focus-visible,
 .ae-brand:focus-visible {
-  outline: 2px solid #c40022;
+  outline: 2px solid #0459d0;
   outline-offset: 4px;
 }
 .film-sr,
@@ -65,13 +63,53 @@
   position: absolute;
   inset: var(--inset) var(--inset) auto;
   z-index: 21;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  pointer-events: none;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  border-radius: 8px;
+  background: rgba(237, 236, 235, 0.95);
+  color: #141313;
 }
 .film-header > * {
   pointer-events: auto;
+}
+.quick-nav {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+.quick-nav button,
+.quick-nav a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.quick-nav button:hover,
+.quick-nav a:hover,
+.quick-nav button:focus-visible,
+.quick-nav a:focus-visible {
+  background: #100f0f0d;
+  color: var(--red);
+}
+.quick-nav a:focus-visible {
+  outline: 2px solid #0459d0;
+  outline-offset: 4px;
+}
+.film-header .ae-brand,
+.film-header .film-header-actions {
+  background: transparent;
+  color: inherit;
 }
 .ae-brand,
 .film-header-actions {
@@ -120,7 +158,6 @@
   padding: 4px;
   gap: 2px;
 }
-.film-menu-btn,
 .console-cta {
   display: inline-flex;
   align-items: center;
@@ -133,136 +170,19 @@
   line-height: 1.1;
   white-space: nowrap;
 }
-.film-menu-btn {
-  background: transparent;
-}
-.film-menu-btn i {
-  width: 0.75em;
-  height: 0.72em;
-  border-left: 0.32em solid currentColor;
-  border-right: 0.14em solid currentColor;
-  transform: skewX(12deg);
-}
 .film-stage .console-cta {
   background: #141313;
   color: #fcfbfa;
 }
-.console-cta:hover,
-.film-evidence:hover {
+.console-cta:hover {
   filter: brightness(1.25);
 }
-.paper-grid,
-.night-grid {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background-size: var(--step) var(--step);
-  background-position: center 47%;
-  background-image:
-    linear-gradient(to right, var(--linework) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--linework) 1px, transparent 1px);
-}
-.paper-grid {
-  mask-image: linear-gradient(#000 0%, #000 61%, transparent 100%);
-}
-.draft-ring {
-  position: absolute;
-  border-radius: 50%;
-  border: 1px solid rgba(65, 57, 55, 0.21);
-  left: 50%;
-  top: 47%;
-  translate: -50% -50%;
-  aspect-ratio: 1;
-}
-.ring-outer {
-  width: calc(var(--step) * 7);
-}
-.ring-left {
-  left: calc(50% - var(--step) * 2.5);
-  width: calc(var(--step) * 2);
-}
-.ring-right {
-  left: calc(50% + var(--step) * 2.5);
-  width: calc(var(--step) * 2);
-}
-.ring-small {
-  left: calc(50% - var(--step) * 4);
-  width: var(--step);
-}
-.red-track,
 .hero-copy,
-.night-scene,
 .record-scene,
 .radial-scene {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-.track-circle {
-  position: absolute;
-  left: 50%;
-  top: 27%;
-  translate: -50% -50%;
-  width: min(61vw, 84svh);
-  aspect-ratio: 1;
-  border: 1px solid #b91635b8;
-  border-radius: 50%;
-}
-.signal-line {
-  position: absolute;
-  top: 27%;
-  height: 1px;
-  background: #c40022aa;
-  width: calc(50% - min(30.5vw, 42svh) + 1.4%);
-}
-.signal-l {
-  left: 0;
-  transform-origin: left center;
-}
-.signal-r {
-  right: 0;
-  transform-origin: right center;
-}
-.signal-line::before,
-.signal-line::after,
-.signal-line b {
-  content: "";
-  position: absolute;
-  display: block;
-  top: 50%;
-  translate: 0 -50%;
-  height: clamp(7px, 1.75cqh, 17px);
-  width: clamp(11px, 2.35cqw, 35px);
-  background: var(--red);
-}
-.signal-l::before,
-.signal-r::after {
-  left: 0;
-}
-.signal-l::after,
-.signal-r::before {
-  right: 0;
-}
-.signal-l::before,
-.signal-r::before {
-  width: 1.1cqw;
-  min-width: 5px;
-}
-.signal-line b {
-  width: clamp(5px, 1cqw, 14px);
-  height: clamp(4px, 0.75cqh, 8px);
-  background: repeating-linear-gradient(
-    90deg,
-    transparent 0 29%,
-    #e5a0a7 29% 40%
-  );
-  z-index: 1;
-}
-.signal-l b {
-  right: 0.5cqw;
-}
-.signal-r b {
-  left: 0.5cqw;
 }
 .hero-figure {
   position: absolute;
@@ -309,7 +229,7 @@
 .spec-note:hover,
 .spec-note:focus-visible {
   background: rgba(235, 232, 230, 0.8);
-  box-shadow: 0 0 0 1px #c4002266;
+  box-shadow: 0 0 0 1px #0459d066;
 }
 .note-a {
   left: 10.5%;
@@ -339,7 +259,7 @@
 .film-stage[data-chapter="1"] .spec-note {
   width: 22%;
   background: rgba(217, 215, 214, 0.86);
-  outline: 1px solid #bc274357;
+  outline: 1px solid #0459d057;
 }
 .film-stage[data-chapter="1"] .spec-extra {
   display: block;
@@ -356,10 +276,12 @@
 .hero-word {
   position: absolute;
   z-index: 4;
-  left: 2.1%;
-  right: 2.1%;
+  left: 0;
+  right: 0;
   bottom: 4.9%;
-  height: 19%;
+  width: min(calc(var(--step) * 6), 95.8%);
+  aspect-ratio: 1000 / 145;
+  margin-inline: auto;
   pointer-events: none;
 }
 .ae-word {
@@ -429,7 +351,39 @@
   background: #111;
 }
 .phone-radio {
-  font-size: 0.9em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.phone-radio svg {
+  display: block;
+  height: 0.95em;
+  width: auto;
+}
+.status-wifi path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.status-wifi path:first-child {
+  fill: currentColor;
+  stroke: none;
+}
+.status-battery rect {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  opacity: 0.45;
+}
+.status-battery .level {
+  fill: currentColor;
+  stroke: none;
+  opacity: 1;
+}
+.status-battery .cap {
+  fill: currentColor;
+  opacity: 0.45;
 }
 .device-pages {
   display: flex;
@@ -529,31 +483,25 @@
 }
 .phone-bar {
   position: absolute;
-  bottom: 4%;
-  left: 6%;
-  right: 6%;
+  bottom: 2.6%;
+  left: 12%;
+  right: 12%;
   display: flex;
   justify-content: space-around;
   align-items: center;
-  color: #777;
-  font:
-    600 6cqw/1 Arial,
-    sans-serif;
+  color: #5d5a59;
 }
-.phone-bar b {
-  background: #111;
-  color: #fff;
-  padding: 3% 5%;
-  border-radius: 22%;
+.phone-bar svg {
+  width: 9cqw;
+  height: 9cqw;
 }
-.home-indicator {
-  position: absolute;
-  bottom: 1.2%;
-  left: 34%;
-  right: 34%;
-  height: 0.75%;
-  border-radius: 8px;
-  background: #111;
+.phone-bar path,
+.phone-bar circle,
+.phone-bar rect {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
 }
 .night-wipe {
   position: absolute;
@@ -561,162 +509,34 @@
   left: calc(50% - 75vmax);
   width: 150vmax;
   aspect-ratio: 1;
-  border-radius: 50%;
   background: #090909;
   transform: scale(0);
   pointer-events: none;
 }
-.night-scene,
-.sphere-motion,
 .orbit-note,
 .agent-scene,
 .record-scene,
-.radial-scene,
-.end-monogram {
+.radial-scene {
   opacity: 0;
 }
-.night-grid {
-  --linework: #2e292a;
-  opacity: 0.55;
-  mask-image: radial-gradient(ellipse, #000 20%, #0008 80%);
-}
-.night-orbit,
-.record-orbit {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50%;
-  width: min(87cqw, 128cqh);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid #9b1234;
-}
-.night-axis {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 150%;
-  height: 1px;
-  background: #8e132c;
-  left: -25%;
-  transform-origin: center;
-}
-.sphere-anchor {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  pointer-events: none;
-}
-.sphere-motion {
-  width: min(48cqw, 64cqh);
-  aspect-ratio: 1;
-}
-.glass-sphere {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  border: 1px solid #64605f;
-  background: radial-gradient(
-    ellipse at 32% 13%,
-    #393738a8 0%,
-    #292727a6 26%,
-    #19191aeb 60%,
-    #111112 86%
-  );
-  box-shadow: inset -12px -9px 36px #0008;
-  overflow: hidden;
-}
-.glass-glint {
-  position: absolute;
-  top: 8%;
-  left: 10%;
-  width: 33%;
-  height: 18%;
-  border-radius: 50%;
-  rotate: -40deg;
-  background: #c4c1c121;
-  border: 1px solid #d0ccce38;
-}
-.glint-small {
-  width: 5%;
-  height: 8%;
-  top: 28%;
-  left: 5%;
-  rotate: 23deg;
-}
-.orbital-band,
-.orbital-disk {
-  position: absolute;
-  left: -0.5%;
-  right: -0.5%;
-  top: 36%;
-  height: 29%;
-  border: clamp(3px, 0.55cqw, 9px) solid #d9d6d4cf;
-  border-radius: 50%;
-  box-shadow: 0 0 1px white;
-}
-.orbital-disk {
-  top: 40%;
-  left: 12%;
-  right: 12%;
-  height: 21%;
-  border: 1px solid #8b8887;
-  background: radial-gradient(ellipse, #070707 12%, #171717 45%, #484647 100%);
-}
-.sphere-brain {
-  position: absolute;
-  left: 32%;
-  width: 36%;
-  top: 20%;
-  height: 30%;
-  object-fit: contain;
-  filter: hue-rotate(200deg);
-}
-.orbital-pin {
-  position: absolute;
-  left: 49.8%;
-  top: 45%;
-  height: 6%;
-  border-left: 1px solid #dedbd8;
-}
-.orbital-pin::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: -3px;
-  border: 3px solid transparent;
-  border-top: 0;
-  border-bottom: 5px solid #dedbd8;
-}
+/* Dark scene: the three boxes sit in a centred row (a column on portrait). */
 .orbit-notes {
-  position: absolute;
-  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 340px));
+  align-items: stretch;
+  justify-content: center;
+  gap: clamp(14px, 2cqw, 32px);
+  width: 100%;
   pointer-events: none;
 }
 .orbit-note {
-  position: absolute;
-  width: 20%;
+  position: relative;
   padding: 1.25cqw;
   background: #171617ed;
   color: #c8c6c3;
   border: 1px solid #474344;
   font-family: "IBM Plex Mono", monospace;
   letter-spacing: -0.055em;
-}
-.orbit-note-0 {
-  left: 6%;
-  top: 20%;
-}
-.orbit-note-1 {
-  right: 6%;
-  top: 24%;
-}
-.orbit-note-2 {
-  left: 50%;
-  top: 67%;
-  translate: -50% 0;
 }
 .orbit-index {
   display: grid;
@@ -726,6 +546,20 @@
   width: 1.35em;
   height: 1.35em;
   font-size: clamp(13px, 1.6cqw, 24px);
+}
+.orbit-index svg {
+  display: block;
+  width: 62%;
+  height: 62%;
+  fill: currentColor;
+  stroke: currentColor;
+}
+.orbit-index svg rect,
+.orbit-index svg circle {
+  stroke-width: 0;
+}
+.orbit-index svg [fill="none"] {
+  stroke-width: 1.6;
 }
 .orbit-note h2 {
   margin: 2.6cqh 0 1.1cqh;
@@ -744,9 +578,14 @@
   margin-top: 1em;
   color: #eee;
 }
+/* Heading and agent cards as one vertically centred column. */
 .agent-scene {
   position: absolute;
-  inset: 13% 9.5% 10%;
+  inset: 12% 9.5% 8%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(20px, 5.5cqh, 60px);
   pointer-events: none;
 }
 .agent-scene h2 {
@@ -757,9 +596,6 @@
   margin: 0;
 }
 .film-profiles {
-  position: absolute;
-  top: 42%;
-  bottom: 0;
   width: 100%;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -779,12 +615,6 @@
     500 clamp(11px, min(1.1cqw, 1.83cqh), 17px) / 1.2 "IBM Plex Mono",
     monospace !important;
   pointer-events: auto;
-}
-.film-profile:nth-child(2) {
-  margin-top: 6cqh;
-}
-.film-profile:nth-child(3) {
-  margin-top: 12cqh;
 }
 .film-profile img {
   width: min(12cqw, 17cqh);
@@ -811,76 +641,44 @@
 .film-profile:hover strong {
   text-decoration: underline;
 }
-.record-word {
-  position: absolute;
-  left: 2%;
-  top: 13%;
-  width: 96%;
-  height: 19%;
+/* Record content now sits inside the dark scene: white wordmark and copy
+   above the three boxes. */
+/* Wordmark,
+copy and tiles form one column,
+centred in the space between the
+   fixed navbar and the bottom of the screen (equal space above and below). */
+.record-scene {
+  inset: calc(clamp(8px, 1.6vw, 24px) + var(--header-h, 64px)) 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 4.5cqh, 52px);
+  padding: clamp(12px, 3cqh, 40px) clamp(16px, 2cqw, 40px);
 }
-.record-orbit {
-  top: 70%;
-  width: min(96cqw, 145cqh);
+.record-word {
+  position: relative;
+  flex: none;
+  /* Never taller than ~23% of the stage, so short screens still fit. */
+  width: min(96%, 160cqh);
+  height: auto;
+  aspect-ratio: 1000 / 145;
+}
+.ae-word.record-word {
+  fill: #efedea;
 }
 .record-scene > p {
-  position: absolute;
-  top: 41%;
-  left: 25%;
-  right: 25%;
+  margin: 0;
+  color: #d6d3d0;
   text-align: center;
   font:
     600 clamp(11px, 1.1cqw, 19px) / 1.13 "IBM Plex Mono",
     monospace;
   letter-spacing: -0.055em;
 }
-.record-cross {
-  position: absolute;
-  top: 69%;
-  left: 2%;
-  right: 2%;
-  height: 1px;
-  background: linear-gradient(
-    to right,
-    #ba203b 37%,
-    transparent 37% 63%,
-    #ba203b 63%
-  );
-}
-.record-cross::before,
-.record-cross::after {
-  position: absolute;
-  content: "";
-  top: -0.62cqh;
-  width: 4%;
-  height: 1.24cqh;
-  background: #b80023;
-}
-.record-cross::after {
-  right: 0;
-}
-.record-scene > img {
-  position: absolute;
-  width: 14%;
-  height: 17%;
-  object-fit: contain;
-  top: 69%;
-  left: 50%;
-  translate: -50% -50%;
-}
 .radial-scene {
   background: #c9c7c5;
   overflow: hidden;
-}
-.radial-rays {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  width: min(76cqw, 100cqh);
-  height: auto;
-  stroke: #716a67;
-  stroke-width: 0.5;
-  fill: #a59c99;
 }
 .radial-hub {
   position: absolute;
@@ -891,219 +689,78 @@
   aspect-ratio: 1;
   display: grid;
   place-items: center;
-  background: var(--paper);
-  border: 1px solid #918b8873;
 }
 .radial-core {
   width: 82%;
   height: auto;
 }
-.end-monogram {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  translate: -50% -50%;
-  display: grid;
-  /* Center the A on the scan hub; let the smaller g extend to its right. */
-  grid-template-columns: max-content 0;
-  align-items: baseline;
-  font:
-    600 min(73cqh, 61cqw) / 0.78 "DM Sans",
-    sans-serif;
-  letter-spacing: normal;
-}
-.end-monogram small {
-  justify-self: start;
-  font-size: 0.16em;
-}
-.radial-label {
-  position: absolute;
-  font:
-    600 clamp(9px, 1.02cqw, 17px) / 1 "IBM Plex Mono",
-    monospace;
-  letter-spacing: -0.055em;
-}
-.rad-l {
-  left: 16%;
-  top: 50%;
-}
-.rad-r {
-  right: 16%;
-  top: 50%;
-}
-.rad-b {
-  left: 50%;
-  top: 84%;
-  translate: -50% 0;
-}
-.radial-scene output {
-  position: absolute;
-  bottom: 8%;
-  right: var(--inset);
-  background: #151515;
-  color: white;
-  border-radius: 5px;
-  padding: 0.6em;
-  font:
-    400 clamp(11px, 1.25vw, 18px) / 1 "IBM Plex Mono",
-    monospace;
-}
-.film-stage[data-chapter="2"] .ae-brand,
-.film-stage[data-chapter="2"] .film-header-actions {
+.film-stage[data-chapter="2"] .film-header {
   background: #262525;
+  color: #ededed;
+}
+.film-stage[data-chapter="2"] .quick-nav button:hover,
+.film-stage[data-chapter="2"] .quick-nav a:hover,
+.film-stage[data-chapter="2"] .quick-nav button:focus-visible,
+.film-stage[data-chapter="2"] .quick-nav a:focus-visible {
+  background: #ffffff18;
   color: #ededed;
 }
 .film-stage[data-chapter="2"] .console-cta {
   background: #eceae8;
   color: #111;
 }
-.film-evidence {
-  position: absolute;
-  z-index: 14;
-  bottom: 0;
-  left: 50%;
-  translate: -50% 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.7em;
-  background: #101010;
-  color: white !important;
-  border-radius: 8px 8px 0 0;
-  padding: 0.7em 1.15em 0.8em;
-  text-align: left;
-  font-size: clamp(12px, 1.24vw, 20px);
-  font-weight: 600;
-  line-height: 1.08;
-}
-.film-evidence small {
-  display: block;
-  font-size: 0.62em;
-  font-weight: 400;
-  color: #ddd;
-  margin-bottom: 0.1em;
-}
-.film-evidence i {
-  width: 1.05em;
-  height: 1.35em;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  background: repeating-linear-gradient(
-    0deg,
-    transparent 0 3px,
-    #dadada 3px 4px
-  );
-  background-clip: content-box;
-  padding: 3px;
-}
-.film-evidence[hidden] {
-  display: none;
-}
 .landing-scroll {
   position: relative;
-  height: 680svh;
+  /*
+   * Scroll distance per stage; larger = slower per scroll. Both stages use
+   * the same pace (~37.6svh of scroll per timeline second) plus one screen
+   * for the sticky stage itself: opening plays 23s, closing plays 9.6s.
+   */
+  height: 965svh;
+}
+.landing-scroll.closing-scroll {
+  height: 461svh;
 }
 .landing-scroll > .film-stage {
   position: sticky;
   top: 0;
 }
-.scroll-guide {
-  position: absolute;
-  z-index: 14;
-  bottom: 1.4%;
-  left: var(--inset);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font:
-    11px/1.2 "IBM Plex Mono",
-    monospace;
-  color: #211b1b;
+@media (max-width: 900px) {
+  .film-header {
+    grid-template-columns: auto 1fr;
+    gap: 4px;
+  }
+  .film-header-actions {
+    justify-self: end;
+  }
+  .quick-nav {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    border-top: 1px solid #100f0f18;
+  }
+  .quick-nav button,
+  .quick-nav a {
+    padding: 0 3px;
+    font-size: 12px;
+  }
 }
-.scroll-guide i {
-  width: clamp(30px, 5vw, 85px);
-  height: 2px;
-  background: linear-gradient(
-    to right,
-    currentColor calc(var(--scroll-progress, 0) * 100%),
-    #8887 0
-  );
-}
-.film-stage[data-chapter="2"] .scroll-guide {
-  color: #fff;
-}
-.menu-scrim {
-  position: absolute;
-  inset: 0;
-  z-index: 18;
-  padding: 0;
-  background: #25202012;
-  cursor: default;
-}
-.film-menu {
-  position: absolute;
-  z-index: 22;
-  top: calc(var(--inset) + clamp(42px, 6cqh, 65px));
-  right: var(--inset);
-  min-width: min(320px, 88vw);
-  padding: 18px;
-  background: #e9e7e5;
-  color: #141212;
-  border: 1px solid #9c9592;
-  border-radius: 5px;
-  box-shadow: 0 10px 40px #221e1d27;
-}
-.film-menu > small {
-  display: block;
-  font:
-    400 11px/1 "IBM Plex Mono",
-    monospace;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: #615b59;
-  margin: 0.4em 0 1em;
-}
-.workspace-menu {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  margin-bottom: 19px;
-}
-.workspace-menu button,
-.chapter-choice {
-  background: transparent;
-  text-align: left;
-  font-size: 14px;
-  padding: 7px 8px;
-}
-.workspace-menu button {
-  border: 1px solid #a7a19e;
-  border-radius: 4px;
-}
-.film-menu button:hover,
-.film-menu button:focus-visible {
-  background: #d8d4d2;
-}
-.chapter-choice {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  border-top: 1px solid #c2bcb8 !important;
-}
-.chapter-choice[aria-current="step"] {
-  font-weight: 700;
-}
-.chapter-choice time {
-  font:
-    400 11px/1.5 "IBM Plex Mono",
-    monospace;
+@media (max-width: 420px) {
+  .film-header .ae-brand {
+    font-size: 18px;
+    padding: 10px;
+  }
+  .film-header .console-cta {
+    padding: 10px 8px;
+    font-size: 12px;
+  }
 }
 @media (max-aspect-ratio: 4/5) {
   .film-stage {
     --step: 21.5vw;
     --inset: 14px;
-    --left-travel: -10cqh;
-    --right-travel: 7cqh;
   }
   .hero-figure {
     left: 13%;
@@ -1113,15 +770,10 @@
   }
   .hero-word {
     bottom: 8%;
-    height: 12%;
-  }
-  .track-circle {
-    width: 91vw;
-    top: 44%;
   }
   .note-a {
     left: 3%;
-    top: 11%;
+    top: max(125px, 15%);
   }
   .note-b {
     left: auto;
@@ -1134,13 +786,6 @@
     font-size: clamp(10px, 2.65vw, 14px) !important;
     letter-spacing: -0.05em;
     padding: 6px;
-  }
-  .signal-line {
-    top: 32%;
-    width: 12%;
-  }
-  .red-track .signal-r {
-    top: 62%;
   }
   .device-anchor {
     width: min(49cqw, 32cqh);
@@ -1159,27 +804,12 @@
   .film-stage[data-chapter="1"] .spec-extra {
     display: none;
   }
-  .sphere-motion {
-    width: min(73cqw, 52cqh);
-  }
-  .night-orbit {
-    width: 124cqw;
+  .orbit-notes {
+    grid-template-columns: min(92%, 420px);
+    gap: 10px;
   }
   .orbit-note {
-    width: 47%;
-    padding: 10px;
-  }
-  .orbit-note-0 {
-    left: 5%;
-    top: 13%;
-  }
-  .orbit-note-1 {
-    right: 5%;
-    top: 13%;
-  }
-  .orbit-note-2 {
-    top: 69%;
-    width: 60%;
+    padding: 12px;
   }
   .orbit-note h2 {
     margin: 7px 0;
@@ -1194,7 +824,6 @@
     font-size: clamp(40px, 12vw, 78px);
   }
   .film-profiles {
-    top: 34%;
     gap: 5%;
   }
   .film-profile {
@@ -1205,60 +834,14 @@
     max-width: 91px;
     margin-bottom: 9px;
   }
-  .film-profile:nth-child(2) {
-    margin-top: 5cqh;
-  }
-  .film-profile:nth-child(3) {
-    margin-top: 10cqh;
-  }
-  .record-word {
-    top: 22%;
-    height: 12%;
-  }
-  .record-orbit {
-    width: 120vw;
-  }
-  .record-scene > p {
-    left: 15%;
-    right: 15%;
-  }
-  .record-scene > img {
-    width: 25%;
-  }
-  .radial-rays {
-    width: 98vw;
-  }
   .radial-hub {
     width: 23vw;
-  }
-  .rad-l {
-    left: 3%;
-  }
-  .rad-r {
-    right: 3%;
-  }
-  .rad-b {
-    top: 73%;
-  }
-  .film-evidence {
-    left: auto;
-    right: var(--inset);
-    translate: none;
-    padding: 8px 12px;
-  }
-  .scroll-guide {
-    bottom: 1.5%;
   }
 }
 @media (max-height: 520px) and (min-aspect-ratio: 4/5) {
   .film-stage {
     min-height: 320px;
     --inset: 10px;
-  }
-  .film-menu {
-    top: 49px;
-    max-height: calc(100% - 56px);
-    overflow-y: auto;
   }
   .film-profile p {
     display: none;
@@ -1304,58 +887,6 @@
   border-radius: 15% / 7.1%;
   pointer-events: auto;
 }
-.orbit-chip {
-  position: absolute;
-  box-sizing: border-box;
-  top: 52%;
-  left: 38%;
-  width: 24%;
-  aspect-ratio: 1;
-  border: 1px solid #aaa;
-  border-radius: 50%;
-  background: #1d1b1c;
-  display: grid;
-  place-items: center;
-  color: #aaa;
-  opacity: 0;
-}
-.orbit-chip span {
-  width: 52%;
-  height: 42%;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-  position: relative;
-}
-.orbit-chip span::before,
-.orbit-chip span::after {
-  content: "";
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  height: 1px;
-  background: currentColor;
-  top: 18%;
-}
-.orbit-chip span::after {
-  top: 44%;
-  left: 17%;
-  right: 30%;
-  height: 18%;
-  background: none;
-  border: 1px solid currentColor;
-}
-.scan-hand {
-  position: absolute;
-  pointer-events: none;
-  left: 41%;
-  top: -12%;
-  width: 18%;
-  height: 53%;
-  object-fit: contain;
-  object-position: bottom;
-  opacity: 0;
-  filter: grayscale(1);
-}
 .phone-ledger {
   margin: 7% 0 0;
   padding: 0;
@@ -1374,11 +905,12 @@
 .phone-ledger b {
   font-weight: 600;
 }
-@media (max-aspect-ratio: 4/5) {
-  .scan-hand {
-    width: 30%;
-    left: 35%;
-    top: -4%;
-    height: 49%;
+/* Short portrait screens: keep the dark-scene column within the screen. */
+@media (max-aspect-ratio: 4/5) and (max-height: 720px) {
+  .orbit-note p {
+    display: none;
+  }
+  .orbit-note h2 {
+    margin: 4px 0 2px;
   }
 }
