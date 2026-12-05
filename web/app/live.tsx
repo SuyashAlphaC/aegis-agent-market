@@ -1,5 +1,6 @@
 "use client";
 
+import { marketEscrows } from "../../services/escrow";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BrowserProvider,
@@ -379,7 +380,8 @@ async function confirmedAudit(
       ? onMarket
         ? d.market.wallet
         : d.swaps.wallet
-      : d.market.escrow;
+      : marketEscrows(d.market).find((a) => a.toLowerCase() === String(e.payload.escrow).toLowerCase());
+    if (!address) throw Error("Audit entry references an unknown escrow");
     const provider = onMarket ? market : swaps;
     const receipt = await provider.getTransactionReceipt(e.txId);
     const log =

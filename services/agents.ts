@@ -303,7 +303,8 @@ export async function verify(
     "-" +
     id +
     ".json";
-  const verdictPath = dir + "/verdicts/" + id + ".json";
+  const verdictDir = dir + "/verdicts/" + (d.market.legacyEscrow ? d.market.escrow.toLowerCase() + "/" : "");
+  const verdictPath = verdictDir + id + ".json";
   const previous = existsSync(intentPath)
     ? read<VerificationIntent>(intentPath)
     : null;

@@ -138,6 +138,7 @@ export type Deployment = {
     wallet: string;
     escrow: string;
     escrowVersion?: 1 | 2;
+    legacyEscrow?: string;
   };
   swaps: {
     chain: number;

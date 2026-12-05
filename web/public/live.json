@@ -18,10 +18,12 @@
   "market": {
     "factory": "0xD621f34acCFAC7400Fe9E8f9B0b6b267c9Bd0E63",
     "wallet": "0x43c5d790Cd623436010eC6A8c79b076C73e02E6c",
-    "escrow": "0x566134380bF8d79bA9BBad31Ab17876f87ED6214",
+    "escrow": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
     "chain": 296,
     "start": 43916407,
-    "rpc": "https://testnet.hashio.io/api"
+    "rpc": "https://testnet.hashio.io/api",
+    "legacyEscrow": "0x566134380bF8d79bA9BBad31Ab17876f87ED6214",
+    "escrowVersion": 2
   },
   "swaps": {
     "factory": "0x441b375F21e2e35Ad2F2359729f2D8856EA7582D",
