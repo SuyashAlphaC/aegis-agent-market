@@ -12,6 +12,7 @@ import {
 
 import { LedgerPanel, type Ledger } from "./ledger";
 import { useRouter } from "next/navigation";
+import { RoleIcon, iconFor, roleIcons } from "./role-icons";
 import { useLive } from "./live";
 import Presentation, { Closing, SiteHeader, type WorkspaceView } from "./presentation";
 import { Ago, Copyable, RefreshIcon, relativeTime, useNow } from "./ui";
@@ -169,13 +170,11 @@ function WalletInstrument() {
     <div className="seal-art" aria-hidden="true">
       <div className="seal-grid" />
       <div className="instrument-orbit">
-        <i />
-        <img
-          src={
-            (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/visuals/cortex-blue.webp"
-          }
-          alt=""
-        />
+        {/* The Aegis mark; the outer span carries the glow so the shape's
+            clip-path doesn't cut it off. */}
+        <span className="orbit-mark">
+          <span />
+        </span>
       </div>
     </div>
   );
@@ -213,63 +212,63 @@ function WalletSummary({
         </div>
         <h2 id="wallet-heading">Daily spending cap</h2>
         <div className="cap-amount">
-          {policy?.dailyCap ?? "—"} <span>{policy?.symbol}</span>
+          {policy?.dailyCap ?? "—"} <span>{policy?.symbol ?? "HBAR"}</span>
         </div>
-        {policy && (
-          <div className="meter-group">
-            <div
-              className={"meter" + (used >= 80 ? " hot" : "")}
-              aria-label={used + "% of daily cap used"}
-              role="img"
-            >
-              <i style={{ width: Math.min(100, used) + "%" }} />
-            </div>
-            <p>
-              <strong>
-                {policy.spent} {policy.symbol}
-              </strong>{" "}
-              spent in this window · {used}% used
-            </p>
+        {/* Rendered with placeholders while loading, so the card keeps its
+            height and nothing below it jumps when the data arrives. */}
+        <div className="meter-group" aria-busy={!policy}>
+          <div
+            className={"meter" + (used >= 80 ? " hot" : "")}
+            aria-label={policy ? used + "% of daily cap used" : "Usage loading"}
+            role="img"
+          >
+            <i style={{ width: Math.min(100, used) + "%" }} />
           </div>
-        )}
-        {policy && (
-          <dl className="wallet-stats">
-            <div>
-              <dt>Per transaction</dt>
-              <dd>
-                {policy.perTxMax} <small>{policy.symbol}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>Balance</dt>
-              <dd>
-                {policy.balance} <small>{policy.symbol}</small>
-              </dd>
-            </div>
-            <div>
-              <dt>Allowlist</dt>
-              <dd>
-                {policy.allowlist.length}{" "}
+          <p>
+            <strong>
+              {policy ? policy.spent + " " + policy.symbol : "— HBAR"}
+            </strong>{" "}
+            spent in this window{policy && " · " + used + "% used"}
+          </p>
+        </div>
+        <dl className="wallet-stats">
+          <div>
+            <dt>Per transaction</dt>
+            <dd>
+              {policy?.perTxMax ?? "—"} <small>{policy?.symbol ?? "HBAR"}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Balance</dt>
+            <dd>
+              {policy?.balance ?? "—"} <small>{policy?.symbol ?? "HBAR"}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Allowlist</dt>
+            <dd>
+              {policy?.allowlist.length ?? "—"}{" "}
+              {policy && (
                 <small>
                   {policy.allowlist.length === 1 ? "party" : "parties"}
                 </small>
-              </dd>
-            </div>
-            <div>
-              <dt>Authority</dt>
-              <dd
-                className="wallet-expiry"
-                title={
-                  policy.expiry
-                    ? utcDate(new Date(policy.expiry * 1000), true)
-                    : undefined
-                }
-              >
-                {expiryText(policy.expiry, now)}
-              </dd>
-            </div>
-          </dl>
-        )}
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Authority</dt>
+            <dd
+              className="wallet-expiry"
+              title={
+                policy?.expiry
+                  ? utcDate(new Date(policy.expiry * 1000), true)
+                  : undefined
+              }
+            >
+              {policy ? expiryText(policy.expiry, now) : "—"}
+            </dd>
+          </div>
+        </dl>
         <button className="dark-btn" onClick={open}>
           Manage policy <span aria-hidden="true">→</span>
         </button>
@@ -588,23 +587,13 @@ function Profiles({
               onClick={() => open(agent.name)}
               aria-pressed={full && selected?.name === agent.name}
             >
-              <span className={"avatar avatar-" + (i % 3)} aria-hidden="true">
-                {["buyer", "honest", "rogue"].includes(
-                  agent.name.split(".")[0],
-                ) ? (
-                  <img
-                    alt=""
-                    src={
-                      (process.env.NEXT_PUBLIC_BASE_PATH ?? "") +
-                      "/visuals/" +
-                      agent.name.split(".")[0] +
-                      ".webp"
-                    }
-                  />
-                ) : (
-                  agent.name.slice(0, 1).toUpperCase()
-                )}
-              </span>
+              {agent.name.split(".")[0] in roleIcons ? (
+                <RoleIcon name={iconFor(agent.name)} />
+              ) : (
+                <span className={"avatar avatar-" + (i % 3)} aria-hidden="true">
+                  {agent.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
               <span className="profile-name">
                 <strong>{agent.name}</strong>
                 <small>
@@ -1110,7 +1099,7 @@ function OverviewPage({ live, go }: { live: ConsoleProps; go: (v: View) => void 
             <h2 className="card-title">Aegis outcomes</h2>
           </div>
         </div>
-        {data.auditReady && outcomeTotal > 0 && (
+        {data.auditReady && outcomeTotal > 0 ? (
           <div
             className="outcome-bar"
             role="img"
@@ -1120,6 +1109,9 @@ function OverviewPage({ live, go }: { live: ConsoleProps; go: (v: View) => void 
             <i className="blocked" style={{ flexGrow: blocked }} />
             <i className="slashed" style={{ flexGrow: slashed }} />
           </div>
+        ) : (
+          // Empty track while loading keeps the card's height steady.
+          !data.auditReady && <div className="outcome-bar" aria-hidden="true" />
         )}
         <dl className="outcome-list">
           <div>
@@ -1148,8 +1140,10 @@ function OverviewPage({ live, go }: { live: ConsoleProps; go: (v: View) => void 
           <span>
             {latest ? (
               <Ago at={eventDate(latest.timestamp)} prefix="Last record " />
-            ) : (
+            ) : data.auditReady ? (
               "No records yet"
+            ) : (
+              "Last record loading…"
             )}
           </span>
           {showLedger && (

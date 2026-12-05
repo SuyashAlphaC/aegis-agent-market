@@ -11,6 +11,8 @@ import {
   useScrollScenes,
 } from "./scroll-scenes";
 import ParticleFigure from "./particle-figure";
+import { RoleIcon, iconFor } from "./role-icons";
+import { PROFILES_EVENT } from "./live";
 import type { Ledger } from "./ledger";
 import type { ConsoleData } from "./console";
 import "./presentation.css";
@@ -49,12 +51,112 @@ export function Brand() {
     >
       <span aria-hidden="true" className="ae-symbol" />
       <span>
-        Aegis<sup>™</sup>
+        Aegis<sup aria-hidden="true">™</sup>
       </span>
     </Link>
   );
 }
-function Word({ className = "" }: { className?: string }) {
+const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+/** Stops for a soft band: many small steps along a cosine bell, so there are
+ *  no visible seams where the colour changes direction. */
+function bandStops(base: string, peak: string) {
+  const a = hex(base),
+    b = hex(peak);
+  const stops = [];
+  for (let k = 0; k <= 32; k++) {
+    const x = 0.3 + (0.4 * k) / 32;
+    const t = 0.5 * (1 + Math.cos((Math.PI * (x - 0.5)) / 0.2));
+    const color =
+      "#" +
+      a
+        .map((v, i) =>
+          Math.round(v + (b[i] - v) * t)
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("");
+    stops.push(<stop key={k} offset={x.toFixed(4)} stopColor={color} />);
+  }
+  return stops;
+}
+/**
+ * A blue band moving across a wordmark.
+ *  - "sweep": crosses once, then rests (the hero, black word).
+ *  - "flow": repeats seamlessly, so a new band enters as one leaves.
+ */
+function Shine({
+  id,
+  base,
+  mode,
+}: {
+  id: string;
+  base: string;
+  mode: "sweep" | "flow";
+}) {
+  const [still, setStill] = useState(true);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setStill(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+  const flow = mode === "flow";
+  // The brain's blue as it renders on the page. A repeating gradient always
+  // shows a band, so with reduced motion it stays plain.
+  const peak = flow && still ? base : "#598ed1";
+  return (
+    <defs>
+      <linearGradient
+        id={id}
+        gradientUnits="userSpaceOnUse"
+        x1="0"
+        y1="0"
+        x2="1000"
+        y2="0"
+        spreadMethod={flow ? "repeat" : "pad"}
+        // A sweep starts parked off the left edge, so the word is plain.
+        gradientTransform={flow ? undefined : "translate(-1000 0)"}
+      >
+        <stop offset="0" stopColor={base} />
+        {bandStops(base, peak)}
+        <stop offset="1" stopColor={base} />
+        {!still &&
+          (flow ? (
+            // One word-width every 5s, looping without a gap.
+            <animateTransform
+              attributeName="gradientTransform"
+              type="translate"
+              from="0 0"
+              to="1000 0"
+              dur="5s"
+              repeatCount="indefinite"
+            />
+          ) : (
+            // Sweep left to right over 1.8s, then rest for 2.2s.
+            <animateTransform
+              attributeName="gradientTransform"
+              type="translate"
+              values="-700 0; 700 0; 700 0"
+              keyTimes="0; 0.45; 1"
+              keySplines="0.45 0 0.25 1; 0 0 1 1"
+              calcMode="spline"
+              dur="4s"
+              begin="0.8s"
+              repeatCount="indefinite"
+            />
+          ))}
+      </linearGradient>
+    </defs>
+  );
+}
+function Word({
+  className = "",
+  shine,
+}: {
+  className?: string;
+  shine?: { id: string; base: string; mode: "sweep" | "flow" };
+}) {
   return (
     <svg
       className={"ae-word " + className}
@@ -62,6 +164,7 @@ function Word({ className = "" }: { className?: string }) {
       preserveAspectRatio="none"
       aria-hidden="true"
     >
+      {shine && <Shine {...shine} />}
       <text
         x="0"
         y="140"
@@ -72,6 +175,15 @@ function Word({ className = "" }: { className?: string }) {
         AEGIS
       </text>
     </svg>
+  );
+}
+/** Ornamental rule beside the hero wordmark: a line that tapers away from
+ *  the word. */
+function WordRule({ side }: { side: "left" | "right" }) {
+  return (
+    <span className={"word-rule " + side} aria-hidden="true">
+      <span className="word-rule-line" />
+    </span>
   );
 }
 function Ruler({ n }: { n: string }) {
@@ -161,6 +273,15 @@ const Phone = memo(function Phone({ data, ledger }: { data: ConsoleData; ledger:
                 stroke="#d0ccca"
                 strokeWidth=".7"
               />
+              {samples.length === 0 && (
+                // Placeholder trace while the records load.
+                <path
+                  className="chart-loading"
+                  d="M8 72H48V60H92V48H138V36H192"
+                  fill="none"
+                  strokeWidth="2"
+                />
+              )}
               {samples.length > 0 && (
                 <path d={points + " V84H8Z"} fill="#8fb8f5" opacity=".2" />
               )}
@@ -260,15 +381,14 @@ export const Closing = memo(function Closing() {
             <div className="radial-core aegis-mark">
               <span className="mark-symbol" />
               <b className="mark-word">
-                Aegis<sup>™</sup>
+                Aegis<sup aria-hidden="true">™</sup>
               </b>
             </div>
           </div>
         </div>
         <nav className="closing-menu" aria-label="Explore Aegis" inert={!menuReady}>
-          {destinations.map((d, i) => (
+          {destinations.map((d) => (
             <Link key={d.name} href={d.href} className="closing-link">
-              <span className="closing-index">{String(i + 1).padStart(2, "0")}</span>
               <span className="closing-name">{d.name}</span>
               <span className="closing-note">{d.note}</span>
               <span className="closing-arrow" aria-hidden="true">
@@ -277,6 +397,7 @@ export const Closing = memo(function Closing() {
             </Link>
           ))}
         </nav>
+        <p className="closing-copyright">© {new Date().getFullYear()} Aegis</p>
       </section>
     </div>
   );
@@ -358,6 +479,11 @@ export default memo(function Presentation({
   const { chapter, seek } = useScrollScenes(stage, openingRange);
   const chapterRef = useRef(chapter);
   chapterRef.current = chapter;
+  // Agent profiles are costly to resolve; ask for them as the agents scene
+  // approaches rather than on page load.
+  useEffect(() => {
+    if (chapter >= 2) window.dispatchEvent(new Event(PROFILES_EVENT));
+  }, [chapter]);
   useEffect(() => {
     // Arrow keys step through chapters while the presentation is on screen,
     // including when focus sits in the fixed site header.
@@ -415,6 +541,20 @@ export default memo(function Presentation({
   return (
     <div className="landing-scroll">
       <SiteHeader chapter={chapter} />
+      {/* Fixed corner shortcut; appears once the film is past the opening. */}
+      <button
+        type="button"
+        className={"to-top" + (chapter >= 1 ? " shown" : "")}
+        aria-label="Back to top"
+        title="Back to top"
+        tabIndex={chapter >= 1 ? 0 : -1}
+        aria-hidden={chapter < 1}
+        onClick={() => seek(0)}
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 14.5l6-6 6 6" />
+        </svg>
+      </button>
       <main
         ref={stage}
         className="film-stage"
@@ -430,6 +570,10 @@ export default memo(function Presentation({
             src={mediaRoot + "sentinel-blue.webp"}
             timeline={OPENING_END}
           />
+        </div>
+        <div className="hero-flank" aria-hidden="true">
+          <span className="left">Autonomous</span>
+          <span className="right">Accountable</span>
         </div>
         <div className="hero-copy" inert={chapter !== 1}>
           <button className="spec-note note-a" onClick={() => open("Policy")}>
@@ -460,7 +604,9 @@ export default memo(function Presentation({
           </div>
         </div>
         <div className="hero-word">
-          <Word />
+          <WordRule side="left" />
+          <Word shine={{ id: "hero-shine", base: "#100f10", mode: "sweep" }} />
+          <WordRule side="right" />
         </div>
 
         <div className="night-wipe" aria-hidden="true" />
@@ -480,10 +626,10 @@ export default memo(function Presentation({
               [
                 ["Buyer", "Sets the terms and funds a job.", "buyer"],
                 ["Worker", "Posts a bond and delivers a report.", "honest"],
-                ["Verifier", "Checks the report before settlement.", "rogue"],
+                ["Verifier", "Checks the report before settlement.", "verifier"],
               ].map(([role, description, art]) => (
                 <article className="film-profile" key={role}>
-                  <Art name={art} />
+                  <RoleIcon name={art} />
                   <strong>{role}</strong>
                   <small>Protocol role</small>
                   <p>{description}</p>
@@ -495,7 +641,7 @@ export default memo(function Presentation({
                 className="film-profile"
                 onClick={() => profile(a.name)}
               >
-                <Art name={["buyer", "honest", "rogue"][i]} />
+                <RoleIcon name={iconFor(a.name, ["buyer", "honest", "verifier"][i])} />
                 <strong>{a.name.split(".")[0]}</strong>
                 <small>{a.role ?? "Agent"}</small>
                 <p>{a.records?.description ?? a.name}</p>
@@ -507,7 +653,10 @@ export default memo(function Presentation({
           </div>
         </section>
         <div className="record-scene" aria-hidden="true">
-          <Word className="record-word" />
+          <Word
+            className="record-word"
+            shine={{ id: "record-shine", base: "#efedea", mode: "flow" }}
+          />
           <p className="record-copy">
             A portable record of agent work,
             <br />

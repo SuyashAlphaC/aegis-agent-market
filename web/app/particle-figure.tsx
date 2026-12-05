@@ -130,12 +130,23 @@ export default function ParticleFigure({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
+  // The plain image only appears when the lines can't be drawn (no WebGL,
+  // reduced motion, a lost context or a very slow load), never as a preview.
+  const [fallback, setFallback] = useState(false);
 
   useEffect(() => {
     const el = canvas.current;
     const box = el?.parentElement;
     if (!el || !box) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setFallback(true);
+      return;
+    }
+    const giveUp = window.setTimeout(() => setFallback(true), 2500);
+    const unsupported = () => {
+      window.clearTimeout(giveUp);
+      setFallback(true);
+    };
     const gl = el.getContext("webgl", {
       alpha: true,
       antialias: false,
@@ -145,19 +156,19 @@ export default function ParticleFigure({
       powerPreference: "high-performance",
       preserveDrawingBuffer: false,
     });
-    if (!gl) return;
+    if (!gl) return unsupported();
 
     const vs = compile(gl, gl.VERTEX_SHADER, vertexShader);
     const fs = compile(gl, gl.FRAGMENT_SHADER, fragmentShader);
     const program = gl.createProgram();
-    if (!vs || !fs || !program) return;
+    if (!vs || !fs || !program) return unsupported();
     gl.attachShader(program, vs);
     gl.attachShader(program, fs);
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
       if (process.env.NODE_ENV !== "production")
         console.warn("ParticleFigure link:", gl.getProgramInfoLog(program));
-      return;
+      return unsupported();
     }
     gl.useProgram(program);
     gl.disable(gl.DEPTH_TEST);
@@ -192,7 +203,15 @@ export default function ParticleFigure({
     const stage = el.closest<HTMLElement>(".film-stage");
     const image = new Image();
     image.decoding = "async";
-    image.src = src;
+    // Build the lines once the page has hydrated and gone idle, so the
+    // image sampling and shader setup don't compete with first load.
+    const idle = typeof window.requestIdleCallback === "function";
+    const startLines = () => {
+      image.src = src;
+    };
+    const startId = idle
+      ? window.requestIdleCallback(startLines, { timeout: 1200 })
+      : window.setTimeout(startLines, 300);
 
     let width = 1,
       height = 1,
@@ -330,13 +349,23 @@ export default function ParticleFigure({
 
     // Read the true scroll position (not the stage's eased progress) so the
     // sleep/wake decision never lags behind the visitor; we smooth it ourselves.
+    // Track geometry is measured once (and on resize), so each frame only
+    // reads scrollY and never forces a layout.
     const track = stage?.parentElement ?? null;
+    let trackTop = 0,
+      travel = 1;
+    function measureTrack() {
+      if (!stage || !track) return;
+      trackTop = track.getBoundingClientRect().top + window.scrollY;
+      travel = Math.max(1, track.offsetHeight - stage.offsetHeight);
+    }
+    measureTrack();
+    const trackSize = new ResizeObserver(measureTrack);
+    if (track) trackSize.observe(track);
     function targetScatter() {
       let ratio = Number(stage?.dataset.progress ?? 0);
-      if (stage && track) {
-        const rect = track.getBoundingClientRect();
-        ratio = Math.min(1, Math.max(0, -rect.top / Math.max(1, rect.height - stage.offsetHeight)));
-      }
+      if (stage && track)
+        ratio = Math.min(1, Math.max(0, (window.scrollY - trackTop) / travel));
       const progress = ratio * timeline;
       const s = Math.min(1, Math.max(0, (progress - scatterFrom) / (scatterTo - scatterFrom)));
       return s * s * (3 - 2 * s);
@@ -426,11 +455,13 @@ export default function ParticleFigure({
       running = false;
       built = false;
       setReady(false);
+      setFallback(true);
     };
 
     image.onload = () => {
       build();
       if (!built) return;
+      window.clearTimeout(giveUp);
       introStart = performance.now();
       setReady(true);
       seen.observe(el);
@@ -446,10 +477,14 @@ export default function ParticleFigure({
     document.addEventListener("visibilitychange", onVisibility);
     el.addEventListener("webglcontextlost", lost);
     return () => {
+      if (idle) window.cancelIdleCallback(startId);
+      else window.clearTimeout(startId);
+      window.clearTimeout(giveUp);
       cancelAnimationFrame(frame);
       window.clearTimeout(resizeTimer);
       seen.disconnect();
       resize.disconnect();
+      trackSize.disconnect();
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerdown", move);
       window.removeEventListener("pointerup", touchEnd);
@@ -473,8 +508,14 @@ export default function ParticleFigure({
         alt=""
         draggable={false}
         src={src}
-        className={ready ? "particle-fallback hidden" : "particle-fallback"}
+        className={
+          "particle-fallback" +
+          (ready ? " hidden" : fallback ? " shown" : "")
+        }
       />
+      <noscript>
+        <style>{".hero-figure .particle-fallback{visibility:visible;opacity:1}"}</style>
+      </noscript>
       <canvas
         ref={canvas}
         className={"particle-canvas" + (ready ? " ready" : "")}
