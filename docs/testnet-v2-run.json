@@ -1,0 +1,305 @@
+{
+  "network": "Hedera testnet",
+  "chainId": 296,
+  "escrowVersion": 2,
+  "escrow": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
+  "jobId": "1",
+  "buyerWallet": "0x43c5d790Cd623436010eC6A8c79b076C73e02E6c",
+  "worker": "0xc2965376D3496E400C07c012f2aD795cBD12694A",
+  "verifier": "0xd52069CcdBb864F7295D73fe172e330545Ef9199",
+  "state": "Passed",
+  "priceTinybar": "500000000",
+  "bondTinybar": "100000000",
+  "deliveryDeadline": 1796453053,
+  "reviewDeadline": 1796453053,
+  "planner": {
+    "inputs": {
+      "worker": "honest.aegis-agent-market.eth",
+      "price": "500000000",
+      "available": "1000000000",
+      "score": 67,
+      "criteria": {
+        "schema": "hedera-net-hbar/v1",
+        "account": "0.0.3747370",
+        "start": "1796371300.000000000",
+        "end": "1796371308.000000000"
+      },
+      "model": "gemini-3.1-flash-lite"
+    },
+    "inputHash": "0x49a2b5913f9c3a1babbf43235db8a0e8f9cb1ec6f2db72adc20a21cbaf114b5b",
+    "decision": {
+      "action": "hire",
+      "reason": "The worker meets the minimum reputation score of 40 and the price is within the available budget."
+    }
+  },
+  "criteria": {
+    "schema": "hedera-net-hbar/v1",
+    "account": "0.0.3747370",
+    "start": "1796371300.000000000",
+    "end": "1796371308.000000000"
+  },
+  "criteriaHash": "0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd",
+  "deliveryHash": "0x93a7172ef0315f7007f5b9f2b25eb574143538a0d067fdc900b75fba2f6afaec",
+  "verdict": {
+    "id": "1",
+    "expected": {
+      "criteriaHash": "0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd",
+      "transactions": 2,
+      "netTinybar": "-1112568"
+    },
+    "actual": {
+      "criteriaHash": "0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd",
+      "transactions": 2,
+      "netTinybar": "-1112568"
+    },
+    "passed": true,
+    "transaction": "0x13b26466711e7a5207252f5d9deaef5cf22e14ecc0f25f905c2a66b2b320d290"
+  },
+  "receipts": [
+    {
+      "action": "create and fund",
+      "transaction": "0x88c92539c08e37c80e90916292f1cf33ede3c725a6d7dd588a9ed671663a64ef",
+      "block": 43950429,
+      "consensusTimestamp": "1796449461.070166104",
+      "from": "0x60049B4AF09c1834A845B15d0808F22a3c3a6be1",
+      "to": "0x43c5d790Cd623436010eC6A8c79b076C73e02E6c",
+      "status": "SUCCESS",
+      "mirrorUrl": "https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x88c92539c08e37c80e90916292f1cf33ede3c725a6d7dd588a9ed671663a64ef"
+    },
+    {
+      "action": "accept and bond",
+      "transaction": "0xecb0667b9f07852139d4887081a95bf257b9c0100f20de7c64ff59245b7c4467",
+      "block": 43950447,
+      "consensusTimestamp": "1796449496.749860777",
+      "from": "0xc2965376D3496E400C07c012f2aD795cBD12694A",
+      "to": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
+      "status": "SUCCESS",
+      "mirrorUrl": "https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xecb0667b9f07852139d4887081a95bf257b9c0100f20de7c64ff59245b7c4467"
+    },
+    {
+      "action": "deliver",
+      "transaction": "0x8883d1ee01e9b145634c184e7182ee0334acc25691a970339327e9ffed281b59",
+      "block": 43950450,
+      "consensusTimestamp": "1796449503.770756104",
+      "from": "0xc2965376D3496E400C07c012f2aD795cBD12694A",
+      "to": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
+      "status": "SUCCESS",
+      "mirrorUrl": "https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x8883d1ee01e9b145634c184e7182ee0334acc25691a970339327e9ffed281b59"
+    },
+    {
+      "action": "resolve and pay",
+      "transaction": "0x13b26466711e7a5207252f5d9deaef5cf22e14ecc0f25f905c2a66b2b320d290",
+      "block": 43950455,
+      "consensusTimestamp": "1796449513.724896356",
+      "from": "0xd52069CcdBb864F7295D73fe172e330545Ef9199",
+      "to": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
+      "status": "SUCCESS",
+      "mirrorUrl": "https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x13b26466711e7a5207252f5d9deaef5cf22e14ecc0f25f905c2a66b2b320d290"
+    }
+  ],
+  "purchase": {
+    "address": "0x43c5d790Cd623436010eC6A8c79b076C73e02E6c",
+    "fromBlock": 43950428,
+    "toBlock": 43950429,
+    "beforeHbar": "21.0",
+    "afterHbar": "16.0",
+    "changeHbar": "-5.0"
+  },
+  "payout": {
+    "address": "0xc2965376D3496E400C07c012f2aD795cBD12694A",
+    "fromBlock": 43950454,
+    "toBlock": 43950455,
+    "beforeHbar": "5.60162221",
+    "afterHbar": "11.60162221",
+    "changeHbar": "6.0"
+  },
+  "hcs": {
+    "topic": "0.0.11727047",
+    "events": [
+      {
+        "agent": "honest.aegis-agent-market.eth",
+        "chain": 296,
+        "index": 0,
+        "jobId": "1",
+        "payload": {
+          "amount": "500000000",
+          "bond": "100000000",
+          "criteriaHash": "0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd",
+          "deadline": "1796453053",
+          "escrow": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
+          "worker": "0xc2965376D3496E400C07c012f2aD795cBD12694A"
+        },
+        "payloadHash": "0x3d7553f7ae3ab8cdf64ae8a6375fd300e7c7c6413f4b52efb4041733af7745cd",
+        "txId": "0x88c92539c08e37c80e90916292f1cf33ede3c725a6d7dd588a9ed671663a64ef",
+        "type": "JOB_CREATED",
+        "v": 1,
+        "sequence": 13,
+        "timestamp": "1796449757.826013104",
+        "url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727047/messages/13"
+      },
+      {
+        "agent": "buyer.aegis-agent-market.eth",
+        "chain": 296,
+        "index": 1,
+        "jobId": "1",
+        "payload": {
+          "amount": "500000000",
+          "symbol": "HBAR",
+          "to": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
+          "wallet": "0x43c5d790Cd623436010eC6A8c79b076C73e02E6c"
+        },
+        "payloadHash": "0x3047b738d27e249506d84a292a457ac00836503a852b963fc87ff459a0a47e37",
+        "txId": "0x88c92539c08e37c80e90916292f1cf33ede3c725a6d7dd588a9ed671663a64ef",
+        "type": "SPEND_EXECUTED",
+        "v": 1,
+        "sequence": 14,
+        "timestamp": "1796449759.243541328",
+        "url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727047/messages/14"
+      },
+      {
+        "agent": "honest.aegis-agent-market.eth",
+        "chain": 296,
+        "index": 0,
+        "jobId": "1",
+        "payload": {
+          "bond": "100000000",
+          "escrow": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466"
+        },
+        "payloadHash": "0x1827cac63521fae33a6695c4861f7235b86974235c5416c4b0c727ea1ffaff31",
+        "txId": "0xecb0667b9f07852139d4887081a95bf257b9c0100f20de7c64ff59245b7c4467",
+        "type": "JOB_ACCEPTED",
+        "v": 1,
+        "sequence": 15,
+        "timestamp": "1796449761.006112104",
+        "url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727047/messages/15"
+      },
+      {
+        "agent": "honest.aegis-agent-market.eth",
+        "chain": 296,
+        "index": 0,
+        "jobId": "1",
+        "payload": {
+          "deliveryHash": "0x93a7172ef0315f7007f5b9f2b25eb574143538a0d067fdc900b75fba2f6afaec",
+          "escrow": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466"
+        },
+        "payloadHash": "0x4339e98fcc00b4210f1ebf6b306dae6b6b142782a56f70496ed3a56f2b33ad8e",
+        "txId": "0x8883d1ee01e9b145634c184e7182ee0334acc25691a970339327e9ffed281b59",
+        "type": "DELIVERED",
+        "v": 1,
+        "sequence": 16,
+        "timestamp": "1796449763.460363104",
+        "url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727047/messages/16"
+      },
+      {
+        "agent": "honest.aegis-agent-market.eth",
+        "chain": 296,
+        "index": 0,
+        "jobId": "1",
+        "payload": {
+          "accepted": true,
+          "amount": "500000000",
+          "bond": "100000000",
+          "escrow": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
+          "passed": true,
+          "timedOut": false
+        },
+        "payloadHash": "0x76bd1a813ea0559384d7206818ebeff6ce6362143604216312a1961820fff103",
+        "txId": "0x13b26466711e7a5207252f5d9deaef5cf22e14ecc0f25f905c2a66b2b320d290",
+        "type": "VERDICT",
+        "v": 1,
+        "sequence": 17,
+        "timestamp": "1796449765.446038104",
+        "url": "https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727047/messages/17"
+      }
+    ]
+  },
+  "ens": {
+    "worker": "honest.aegis-agent-market.eth",
+    "previous": {
+      "score": 67,
+      "jobs": 1,
+      "passed": 1,
+      "failed": 0
+    },
+    "current": {
+      "score": 75,
+      "jobs": 2,
+      "passed": 2,
+      "failed": 0
+    },
+    "cursor": "0.0.11727047:17",
+    "records": {
+      "description": "Produces a bonded report for a fixed Hedera account and time window.",
+      "url": "https://suyashalphac.github.io/aegis-agent-market/?agent=honest.aegis-agent-market.eth",
+      "aegis.capability": "Hedera net HBAR transfer report",
+      "aegis.price": "5 HBAR",
+      "aegis.endpoint": "https://suyashalphac.github.io/aegis-agent-market/agents/honest.json",
+      "aegis.score": "75",
+      "aegis.jobs": "2",
+      "aegis.hcs": "0.0.11727047:17"
+    },
+    "transaction": {
+      "hash": "0x481407e9ab9040a174c3e5e42f36f8bf907753ffbedc7ccea9ef24a28ed8a451",
+      "block": 12274172,
+      "from": "0xaf2f4fA2C09929bAbb207173c516888bBE48Cbf6",
+      "resolver": "0x51d1491254fdAe2092F136eb36457B530Bb02fd7",
+      "url": "https://sepolia.etherscan.io/tx/0x481407e9ab9040a174c3e5e42f36f8bf907753ffbedc7ccea9ef24a28ed8a451"
+    }
+  },
+  "reports": {
+    "chainId": 296,
+    "reportSales": "0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373",
+    "reportEscrow": "0x504915f9e5589aB851a4BC752952437BfFE0C76A",
+    "owner": "0x666d1c86E8AeCabc23F4Ab66D082E4BF1F29b095",
+    "worker": "0xc2965376D3496E400C07c012f2aD795cBD12694A",
+    "verifier": "0xd52069CcdBb864F7295D73fe172e330545Ef9199",
+    "priceTinybar": "800000000",
+    "supplierCostTinybar": "500000000",
+    "creationTransaction": "0xd298c7e3b0a21433f5dbb0f67a5d358a7fce1ebde0a75b1abb6d5534e9c4c405",
+    "creationBlock": 43950487,
+    "checkout": "https://suyashalphac.github.io/aegis-agent-market/reports/",
+    "creationReceipt": "https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xd298c7e3b0a21433f5dbb0f67a5d358a7fce1ebde0a75b1abb6d5534e9c4c405",
+    "snapshotBlock": 43950624,
+    "ledger": {
+      "orders": "0",
+      "settledRevenueTinybar": "0",
+      "settledSupplierCostTinybar": "0",
+      "withdrawableTinybar": "0"
+    },
+    "purchaseSimulation": {
+      "method": "eth_call",
+      "sender": "0x60049B4AF09c1834A845B15d0808F22a3c3a6be1",
+      "paymentHbar": "8.0",
+      "returnedOrderId": "1"
+    }
+  },
+  "verification": [
+    {
+      "name": "JobEscrowV2",
+      "address": "0xbA4eFd736f97506af498088eA0E5DFaEc03C5466",
+      "chainId": 296,
+      "creationMatch": "exact_match",
+      "runtimeMatch": "exact_match",
+      "verifiedAt": "2026-12-05T05:32:10Z",
+      "url": "https://sourcify.dev/server/v2/contract/296/0xbA4eFd736f97506af498088eA0E5DFaEc03C5466"
+    },
+    {
+      "name": "ReportSales",
+      "address": "0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373",
+      "chainId": 296,
+      "creationMatch": "exact_match",
+      "runtimeMatch": "exact_match",
+      "verifiedAt": "2026-12-05T05:47:33Z",
+      "url": "https://sourcify.dev/server/v2/contract/296/0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373"
+    },
+    {
+      "name": "ReportEscrow",
+      "address": "0x504915f9e5589aB851a4BC752952437BfFE0C76A",
+      "chainId": 296,
+      "creationMatch": "exact_match",
+      "runtimeMatch": "exact_match",
+      "verifiedAt": "2026-12-05T05:47:30Z",
+      "url": "https://sourcify.dev/server/v2/contract/296/0x504915f9e5589aB851a4BC752952437BfFE0C76A"
+    }
+  ]
+}

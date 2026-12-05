@@ -2,7 +2,9 @@
 
 Aegis lets an owner cap an agent’s spending and lets a buyer recover payment when another agent delivers a false report. The buyer buys one service: net native HBAR transfers for a fixed Hedera account and UTC time window. A worker posts a bond and commits a report. One trusted verifier signs the verdict that controls payout. It can reject a correct report and award the worker’s bond to the buyer.
 
-[Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Go directly to the console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Watch the public testnet demo](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-testnet.mp4) · [Public receipts and reports](docs/testnet-run.json) · [Sponsor evidence](docs/submission.md) · [Public testnet runbook](docs/testnet.md)
+On Hedera testnet the policy wallet paid 5 HBAR for V2 job 1. The verifier recomputed the report, the honest worker received 6 HBAR including its bond, and its Sepolia ENS score rose from 67 to 75. [Watch the V2 run](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-v2-honest.mp4) · [V2 receipts and balance changes](docs/testnet-v2-run.json)
+
+[Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Live console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Original rogue refund and Uniswap demo](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-testnet.mp4) · [Sponsor evidence](docs/submission.md) · [Public testnet runbook](docs/testnet.md)
 
 ## Reproduce the demo
 
@@ -24,7 +26,7 @@ The [narrated fallback](https://github.com/SuyashAlphaC/aegis-agent-market/raw/r
 
 ## Paid account reports
 
-Once the operator configures a deployed report merchant, open **Reports** in the workspace to buy or inspect a net-HBAR account report. Each purchase funds a bonded supplier job. The merchant earns its margin after a verified delivery, and the customer can recover payment after a rejected or timed-out job. See the [paid reports runbook](docs/paid-reports.md) for testnet deployment, operator roles, and the credential-free browser test.
+Open **Reports** in the hosted console to order a Hedera testnet account report for 8 test HBAR. Each purchase funds a bonded supplier job costing 5 test HBAR. The merchant earns the difference after a verified delivery. The designated worker and verifier each sign their step. [Live checkout](https://suyashalphac.github.io/aegis-agent-market/reports/) · [Merchant deployment, refunds and fulfillment](docs/paid-reports.md)
 
 ## What the rehearsal proves
 

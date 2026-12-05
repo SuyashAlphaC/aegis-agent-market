@@ -1,6 +1,6 @@
 # Run on Hedera testnet and Ethereum Sepolia
 
-The published market is already funded and deployed. Its [manifest](../web/public/live.json), [receipts](testnet-run.json) and [hosted console](https://suyashalphac.github.io/aegis-agent-market/#console) are public. The setup sequence below provisions a new deployment. Existing operators can resume from their saved journal.
+The published market is already funded and deployed. Its [manifest](../web/public/live.json), [V2 receipts](testnet-v2-run.json), [original run](testnet-run.json) and [hosted console](https://suyashalphac.github.io/aegis-agent-market/#console) are public. The setup sequence below provisions a new deployment. Existing operators can resume from their saved journal.
 
 Use the repository root for every command. The market runs on chain 296, and ENSv2 and the Uniswap swap run on chain 11155111. The signers never bridge funds. A single operator directory stores criteria, deliveries, planning decisions, confirmed deployment transactions and the HCS outbox. Give buyer, worker and verifier processes access to the shared evidence directory when running them separately.
 
@@ -25,6 +25,8 @@ The hosted console reads network-wide transactions directly from the public Hede
 
 At block 43,950,041 the owner switched the existing market wallet to `JobEscrowV2` at `0xbA4eFd736f97506af498088eA0E5DFaEc03C5466` (Hedera ID `0.0.11740311`). The policy kept its 50 HBAR daily cap, 10 HBAR per-transaction cap, expiry and two worker addresses. The two jobs on the original escrow had already settled. Their receipts and scores remain on the same HCS topic. [Deployment receipt](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xeac7ab04dec349fd23c65684057d6f9d0eb403074dc1aa07f00c5cea80d2cdb3) · [Wallet policy receipt](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xac4c4a6e36de3b43ba1b3ee404c22eaa08c61d94da57d784baaa32ef4668e0fe) · [Verified V2 source](https://sourcify.dev/server/v2/contract/296/0xbA4eFd736f97506af498088eA0E5DFaEc03C5466)
 
+V2 job 1 settled at block 43,950,455. The policy wallet paid 5 HBAR and the worker recovered its 1 HBAR bond along with the price. HCS messages 13–17 and the Sepolia ENS update reference this job. [End-to-end evidence](testnet-v2-run.json) · [Public walkthrough](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-v2-honest.mp4)
+
 The operator used the following commands for this in-place migration. The migration journals the signed creation and policy transactions, checks wallet ownership and unsettled legacy jobs, and updates the local manifest and registered agent descriptors. Running it again on the migrated directory checks the active policy. The original escrow address is retained in `market.legacyEscrow` for historical receipt checks. New verdict files are stored under the active escrow address because job numbers restart at 1.
 
 ```sh
@@ -39,17 +41,17 @@ Run `npm run aegis -- watch` in one terminal to publish confirmed EVM events to 
 
 ```sh
 npm run aegis -- buyer honest
-npm run aegis -- worker honest 1
-npm run aegis -- verify 1
-npm run aegis -- blocked
-npm run aegis -- buyer rogue
-npm run aegis -- worker rogue 2
-npm run aegis -- verify 2
+# Set JOB_ID to the ID printed by this purchase.
+npm run aegis -- worker honest "$JOB_ID"
+npm run aegis -- verify "$JOB_ID"
+npm run aegis -- audit
+npm run aegis -- reputation
+npm run aegis -- export
 ```
 
-Replace 1 and 2 with the IDs actually returned by the buyer. The decision includes its reason, and a skipped purchase returns a null ID. The buyer requires a score of at least 40. A slashed worker may no longer qualify for a new purchase. Historical queries must end at least one minute in the past and span at most one hour. A commitment covers the account, schema and both timestamp boundaries. Transfer amounts include fees affecting the selected account. A later retry can resume an accepted job. The worker checks the Mirror data and requires at least five minutes of chain time before posting a bond. On the active V2 escrow a buyer must allow at least ten minutes when creating a job, and the contract enforces five minutes remaining at acceptance. A delivery reserves the later of the original deadline and ten minutes after submission for review. On review expiry the buyer recovers the price, the worker recovers the bond, and reputation is unaffected. Anyone can settle an expired escrow using `npm run aegis -- timeout JOB_ID`.
+The decision includes its reason, and a skipped purchase returns a null ID. The buyer requires a score of at least 40. A slashed worker may no longer qualify for a new purchase. Historical queries must end at least one minute in the past and span at most one hour. A commitment covers the account, schema and both timestamp boundaries. Transfer amounts include fees affecting the selected account. A later retry can resume an accepted job. The worker checks the Mirror data and requires at least five minutes of chain time before posting a bond. On the active V2 escrow a buyer must allow at least ten minutes when creating a job, and the contract enforces five minutes remaining at acceptance. A delivery reserves the later of the original deadline and ten minutes after submission for review. On review expiry the buyer recovers the price, the worker recovers the bond, and reputation is unaffected. Anyone can settle an expired escrow using `npm run aegis -- timeout JOB_ID`.
 
-After the public demo, `testnet:status` can flag the rogue worker’s remaining balance as insufficient for its next 1 HBAR bond. The completed slash and refund are already final.
+The public rogue worker scores 20 against a buyer minimum of 40. After the slash its balance was below the next 1 HBAR bond. Funding alone cannot qualify it for another purchase. To repeat the adversarial demo, use `npm run demo`, which starts a separate rehearsal with fresh identities. For a new public rehearsal, provision a distinct funded worker identity with its own ENS name, allowlist entry, eligible reputation and enough HBAR for the bond and gas. The original refund remains available to judges. [Rogue settlement](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x91f9824e9a1846c56ed1283f8026dd68908f7e09945b1acebd3d4563e97868eb)
 
 The Hedera relay takes native transaction values in 18-decimal weibars. Solidity sees 8-decimal tinybars. The adapter converts at the RPC boundary when posting a bond and reading a balance. Contract calls set explicit gas limits. [Hedera unit reference](https://github.com/hashgraph/hedera-docs/blob/main/skill.md)
 

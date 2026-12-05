@@ -2,6 +2,12 @@
 
 A customer pays a fixed price for the net native HBAR change on a Hedera testnet account over a historical window. The report includes the transaction count and signed tinybar total. The account and interval are public. Choose a window up to one hour long that ended at least five minutes ago.
 
+## Public checkout
+
+The console’s **Reports** link opens the deployed merchant. The GitHub Pages build uses the repository Actions variable `NEXT_PUBLIC_REPORT_SALES` set to `0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373`. The merchant created its escrow at `0x504915f9e5589aB851a4BC752952437BfFE0C76A` in the same transaction. Sourcify matched both creation and runtime bytecode for each contract. [Open checkout](https://suyashalphac.github.io/aegis-agent-market/reports/) · [Creation receipt](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xd298c7e3b0a21433f5dbb0f67a5d358a7fce1ebde0a75b1abb6d5534e9c4c405) · [ReportSales source](https://repo.sourcify.dev/296/0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373) · [ReportEscrow source](https://repo.sourcify.dev/296/0x504915f9e5589aB851a4BC752952437BfFE0C76A)
+
+At Hedera block 43,950,624, a read-only purchase simulation from the funded buyer returned order ID 1 at the live price of 8 HBAR. The chain recorded zero orders and zero settled revenue at that block. The separate V2 agent-market payment appears in the same evidence bundle. [Contract terms, simulation and ledger](testnet-v2-run.json)
+
 ## Ordering and fulfillment
 
 1. Open `/reports/` and select Hedera Testnet (296) in your wallet. Enter the account and time range, review the fixed price, and approve the payment. The same transaction opens and funds a report escrow from the sale proceeds. If confirmation is interrupted, reopen the page in the same browser. **Check payment** looks up the original order. **Retry same payment** reuses its reference so only one purchase can succeed. The browser remembers the order until you select **Buy another report**.

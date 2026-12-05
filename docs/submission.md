@@ -2,7 +2,15 @@
 
 ETHGlobal lists **Sunday, December 6, 2026 at 17:00 UTC (22:30 IST)** as the project deadline. The event continues through judging after submissions close. A solo team can participate. [Participant guide](https://ethglobal.com/events/agenticmarkets/info/start)
 
-## Public testnet run
+## Active V2 escrow and paid checkout
+
+On December 5, 2026, the policy wallet opened V2 job 1 for 5 test HBAR. The worker bonded 1 HBAR. Both the delivery and the verifier’s independent Mirror Node query counted two transactions and a net change of −1,112,568 tinybars. Settlement increased the worker’s balance by exactly 6 HBAR. [Purchase](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x88c92539c08e37c80e90916292f1cf33ede3c725a6d7dd588a9ed671663a64ef) · [Bond](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0xecb0667b9f07852139d4887081a95bf257b9c0100f20de7c64ff59245b7c4467) · [Delivery](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x8883d1ee01e9b145634c184e7182ee0334acc25691a970339327e9ffed281b59) · [Settlement](https://testnet.mirrornode.hedera.com/api/v1/contracts/results/0x13b26466711e7a5207252f5d9deaef5cf22e14ecc0f25f905c2a66b2b320d290)
+
+HCS messages 13–17 trace that job. The Sepolia ENS writer recorded two completed jobs and a score of 75 for `honest.aegis-agent-market.eth`. [HCS verdict](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11727047/messages/17) · [ENS update](https://sepolia.etherscan.io/tx/0x481407e9ab9040a174c3e5e42f36f8bf907753ffbedc7ccea9ef24a28ed8a451) · [V2 evidence bundle](testnet-v2-run.json) · [Watch the V2 run](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-v2-honest.mp4)
+
+The Reports checkout reads its 8 HBAR price and 5 HBAR supplier cost from a separate merchant on Hedera testnet. At the evidence block it had zero customer orders and zero settled revenue. Sourcify matched the creation and runtime bytecode for the active market escrow, merchant and merchant-owned escrow. [Hosted checkout](https://suyashalphac.github.io/aegis-agent-market/reports/) · [JobEscrowV2](https://repo.sourcify.dev/296/0xbA4eFd736f97506af498088eA0E5DFaEc03C5466) · [ReportSales](https://repo.sourcify.dev/296/0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373) · [ReportEscrow](https://repo.sourcify.dev/296/0x504915f9e5589aB851a4BC752952437BfFE0C76A)
+
+## Original public run on V1
 
 | Track | What ran | Evidence |
 | --- | --- | --- |
@@ -12,9 +20,7 @@ ETHGlobal lists **Sunday, December 6, 2026 at 17:00 UTC (22:30 IST)** as the pro
 
 Sourcify returned exact creation and runtime matches for the five original demo contracts. [Original Hedera escrow](https://sourcify.dev/server/v2/contract/296/0x566134380bF8d79bA9BBad31Ab17876f87ED6214) · [Hedera factory](https://sourcify.dev/server/v2/contract/296/0xD621f34acCFAC7400Fe9E8f9B0b6b267c9Bd0E63) · [Hedera wallet](https://sourcify.dev/server/v2/contract/296/0x43c5d790Cd623436010eC6A8c79b076C73e02E6c) · [Sepolia factory](https://sourcify.dev/server/v2/contract/11155111/0x441b375F21e2e35Ad2F2359729f2D8856EA7582D) · [Sepolia wallet](https://sourcify.dev/server/v2/contract/11155111/0xA654BB8CDfE8854344A4C5a0f3c6bb1a7750C59a)
 
-The wallet now routes new jobs to the verified V2 escrow. Both jobs shown in the recorded demo settled on the original escrow before the switch. [Activation receipts and V2 source](testnet.md#active-hedera-escrow)
-
-The live run, narrated public demo and machine-readable evidence are ready for judging. [Public testnet video](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-testnet.mp4) · [Decoded HCS records, transaction receipts, ENS records and planner decisions](testnet-run.json)
+The original recording shows the V1 honest settlement, rogue refund and Sepolia swap. [Public testnet video](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-testnet.mp4) · [Decoded HCS records, transaction receipts, ENS records and planner decisions](testnet-run.json)
 
 Use the official prize page and select the eligible from-scratch tracks when submitting. [Prize requirements](https://ethglobal.com/events/agenticmarkets/prizes)
 
