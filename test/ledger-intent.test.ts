@@ -21,3 +21,24 @@ test("concurrent or restarted ledger publishers retain the original transaction 
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("recover an interrupted publication from the indexed consensus transaction", async (t) => {
+  const { recover } = await import("../services/hcs");
+  const { Client } = await import("@hiero-ledger/sdk");
+  const client = Client.forTestnet({ scheduleNetworkUpdate: false });
+  t.after(() => client.close());
+  const pending = { state: "pending" as const, id: "0.0.1000@1700000000.000000001", created: 1700000000000 };
+  let head = "1700000100.000000000";
+  let operation: "CONSENSUSCREATETOPIC" | "CONSENSUSSUBMITMESSAGE" = "CONSENSUSCREATETOPIC";
+  t.mock.method(globalThis, "fetch", async (url: URL) => Response.json({ transactions:
+    url.search ? [{ consensus_timestamp: head }] :
+    [{ transaction_id: "0.0.1000-1700000000-000000001", result: "SUCCESS", name: operation,
+      entity_id: "0.0.1234", consensus_timestamp: "1700000010.000000001" }]
+  }));
+  await assert.rejects(recover(client, "https://mirror.invalid", pending, "CONSENSUSCREATETOPIC"), /finality/);
+  head = "1700000200.000000000";
+  const result = { kind: "complete", entity: "0.0.1234", timestamp: "1700000010.000000001" };
+  assert.deepEqual(await recover(client, "https://mirror.invalid", pending, "CONSENSUSCREATETOPIC"), result);
+  operation = "CONSENSUSSUBMITMESSAGE";
+  assert.deepEqual(await recover(client, "https://mirror.invalid", pending, operation, "0.0.1234"), result);
+});

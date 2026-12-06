@@ -199,9 +199,17 @@ async function publish() {
             return String(message.sequence_number);
           }
         }
-        const balance = await evidence<FundingAccount>(fundingPath);
-        if (balance.balance.balance < cost)
-          throw Error(`Fund ${address} with at least ${cost / 1e8} test HBAR and rerun to resume.`);
+        let balance = await evidence<FundingAccount>(fundingPath);
+        if (balance.balance.balance < cost) {
+          console.log(`Waiting for ${cost / 1e8} test HBAR at ${address}.`);
+          do {
+            await delay(5000);
+            balance = await evidence<FundingAccount>(fundingPath);
+          } while (balance.balance.balance < cost);
+          // Reconcile this same ID after the wait; its validity window may have passed.
+          attempt--;
+          continue;
+        }
         const tx = target
           ? new TopicMessageSubmitTransaction().setTopicId(target).setMessage(body).setMaxChunks(1).setMaxTransactionFee(new Hbar(0.3))
           : new TopicCreateTransaction().setTopicMemo("Aegis paid reports ledger, December 5 2026").setSubmitKey(key).setMaxTransactionFee(new Hbar(1.5));
