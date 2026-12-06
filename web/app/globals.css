@@ -7,13 +7,16 @@
   --line: #d0cfce;
   --forest: #242322;
   --lime: #d0cfce;
-  --negative: #9c4633;
-  --sans: "DM Sans", "Inter", "Helvetica Neue", Arial, sans-serif;
-  --serif: "DM Sans", Arial, sans-serif;
-  --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+  --negative: #0346a8;
+  --sans: var(--font-dm-sans), "Inter", "Helvetica Neue", Arial, sans-serif;
+  --serif: var(--font-dm-sans), Arial, sans-serif;
+  --mono: var(--font-plex-mono), "SFMono-Regular", Consolas, monospace;
 }
 * {
   box-sizing: border-box;
+}
+html {
+  overscroll-behavior-y: none;
 }
 body {
   margin: 0;
@@ -47,7 +50,7 @@ a:focus-visible,
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible {
-  outline: 3px solid #b58424;
+  outline: 3px solid #0459d0;
   outline-offset: 3px;
 }
 button {
@@ -371,7 +374,6 @@ h3 {
   top: 22%;
   left: 31%;
   width: 38%;
-  filter: hue-rotate(200deg);
 }
 .avatar img {
   width: 100%;
@@ -421,13 +423,13 @@ h3 {
   border-radius: 50%;
 }
 .out-dot.blocked {
-  color: #a06a31;
-  background: #e3c28b;
+  color: #2a6fd6;
+  background: #b6cff4;
   border-radius: 2px;
 }
 .out-dot.slashed {
-  color: #99563e;
-  background: #d6987f;
+  color: #03449f;
+  background: #7fa9ec;
   transform: rotate(45deg);
 }
 .event-row,
@@ -474,8 +476,8 @@ h3 {
 }
 .event-icon.negative {
   background: #e9e8e7;
-  color: #8c4731;
-  border-color: #e0c1af;
+  color: #0346a8;
+  border-color: #b6cff4;
 }
 .event-primary,
 .profile-name,
@@ -559,7 +561,7 @@ h3 {
 .avatar-2 {
   background: #e6e5e4;
   border-color: #d1bcaa;
-  color: #674d37;
+  color: #23497f;
 }
 .score {
   text-align: right;
@@ -568,22 +570,6 @@ h3 {
 .score small {
   font: 0.75rem/1.35 var(--sans);
   margin-top: 0.12rem;
-}
-.context-footer {
-  border-top: 1px solid var(--line);
-  margin-top: 1.55rem;
-  padding-top: 0.8rem;
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.4rem 1.5rem;
-  color: var(--muted);
-  font-size: 0.78rem;
-}
-.context-footer strong {
-  font: 0.78rem var(--mono);
-  margin-left: 0.32rem;
-  overflow-wrap: anywhere;
 }
 .empty,
 .subtle {
@@ -599,8 +585,8 @@ h3 {
   overflow-wrap: anywhere;
 }
 .notice.error {
-  border-color: #ad624a;
-  color: #663622;
+  border-color: #0459d0;
+  color: #02367f;
   background: #e6e5e4;
 }
 .filter-bar,
@@ -724,8 +710,8 @@ fieldset {
   margin-bottom: 0.65rem;
 }
 .danger-btn {
-  color: #8b3b29;
-  border-color: #c99781;
+  color: #0346a8;
+  border-color: #8fb3ee;
   background: #f4f3f2;
   margin-right: 0.45rem;
 }
@@ -907,10 +893,6 @@ fieldset {
 .aegis {
   min-height: 100svh;
   background-color: #cbc9c7;
-  background-image:
-    linear-gradient(90deg, #71696820 1px, transparent 1px),
-    linear-gradient(#71696820 1px, transparent 1px);
-  background-size: 6rem 6rem;
 }
 .topbar {
   background: #141313;
@@ -925,7 +907,7 @@ fieldset {
   cursor: pointer;
 }
 .topbar nav button[aria-current] {
-  border-color: #e53a51;
+  border-color: #0459d0;
 }
 .aegis .surface {
   background: #efeeec;
@@ -938,7 +920,7 @@ fieldset {
   border-radius: 4px;
 }
 .aegis .meter i {
-  background: #f24a5a;
+  background: #0459d0;
 }
 .aegis .seal-grid {
   background:
@@ -966,7 +948,7 @@ body:has(.film-stage) .mode-switcher {
 .ledger-stamp,
 .ledger-search {
   font:
-    12px/1.5 "IBM Plex Mono",
+    12px/1.5 var(--font-plex-mono),
     monospace;
 }
 .ledger-search {
@@ -990,7 +972,7 @@ body:has(.film-stage) .mode-switcher {
   cursor: pointer;
 }
 .network-ledger summary:focus-visible {
-  outline: 2px solid #a00021;
+  outline: 2px solid #0459d0;
 }
 .network-ledger summary strong,
 .network-ledger summary small {
@@ -1004,7 +986,7 @@ body:has(.film-stage) .mode-switcher {
 .ledger-result,
 .network-ledger time {
   font:
-    11px/1.5 "IBM Plex Mono",
+    11px/1.5 var(--font-plex-mono),
     monospace;
 }
 .network-ledger dl {

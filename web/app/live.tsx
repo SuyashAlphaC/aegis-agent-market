@@ -1,7 +1,15 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { marketEscrows } from "../../services/escrow";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   BrowserProvider,
   Contract,
@@ -20,13 +28,25 @@ import { readAgentProfile, resolveAgentAddress } from "../../services/ens";
 import { readTopic } from "../../services/mirror";
 import type { Deployment, Entry } from "../../services/model";
 import { useLedger } from "./ledger";
-import Console, {
-  type AgentProfile,
-  type AuditEvent,
-  type ConsoleData,
-  type PolicyDraft,
-  type WalletPolicy,
+import type {
+  AgentProfile,
+  AuditEvent,
+  ConsoleData,
+  ConsoleProps,
+  PolicyDraft,
+  WalletPolicy,
 } from "./console";
+
+/**
+ * Live deployment data shared by every page. Mounted once in the root layout,
+ * so moving between pages keeps the wallet, audit log and ledger already read.
+ */
+const LiveContext = createContext<ConsoleProps | null>(null);
+export function useLive() {
+  const value = useContext(LiveContext);
+  if (!value) throw Error("useLive must be used inside <LiveProvider>.");
+  return value;
+}
 
 const marketChain = 296;
 const ensChain = 11155111;
@@ -361,7 +381,9 @@ async function confirmedAudit(
   cache: Set<string>,
 ) {
   const entries = await readTopic(d.mirror, d.topic);
-  for (const e of entries) {
+  // Receipts are fetched in parallel; failures are still reported for the
+  // earliest sequence, and nothing is returned unless every entry checks out.
+  const checks = entries.map(async (e) => {
     const identity = [
       e.chain,
       e.txId,
@@ -370,7 +392,7 @@ async function confirmedAudit(
       e.payloadHash,
       e.jobId,
     ].join("/");
-    if (cache.has(identity)) continue;
+    if (cache.has(identity)) return "";
     const onMarket = e.chain === d.market.chain;
     if (!onMarket && e.chain !== d.swaps.chain)
       throw Error("Unrecognized audit chain");
@@ -404,11 +426,18 @@ async function confirmedAudit(
     ) {
       throw Error("Receipt does not confirm audit sequence " + e.sequence);
     }
-    cache.add(identity);
-  }
+    return identity;
+  });
+  const results = await Promise.allSettled(checks);
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) throw failed.reason;
+  for (const r of results)
+    if (r.status === "fulfilled" && r.value) cache.add(r.value);
   return entries;
 }
-export default function LiveConsole() {
+/** Dispatched on window when a page is about to show agent profiles. */
+export const PROFILES_EVENT = "aegis:profiles";
+export function LiveProvider({ children }: { children: React.ReactNode }) {
   const [deployment, setDeployment] = useState<Deployment | null>(null);
   const [discovered, setDiscovered] = useState(false);
   const [configError, setConfigError] = useState("");
@@ -419,9 +448,30 @@ export default function LiveConsole() {
   const [attempt, setAttempt] = useState(0),
     [initialAgent, setInitialAgent] = useState("");
   const refresh = useRef<() => Promise<void>>(async () => {});
+  const loadProfiles = useRef<() => void>(() => {});
   const ensProvider = useRef<JsonRpcProvider | null>(null);
-  const network = useLedger(discovered && deployment?.mode !== "local");
+  // The Reports page has its own data flow; skip the dashboard reads there.
+  const pathname = usePathname() ?? "/";
+  const enabled = !pathname.startsWith("/reports");
+  // ENS profiles are only shown on the home page and the Agents page; the
+  // lookup is costly (ENS name normalisation), so skip it everywhere else.
+  // On the home page they are requested when the agents scene comes near
+  // (see PROFILES_EVENT), not on load.
+  const [homeAsked, setHomeAsked] = useState(false);
+  const profilesWanted =
+    (pathname === "/" && homeAsked) || pathname.startsWith("/agents");
+  const wantProfiles = useRef(profilesWanted);
+  wantProfiles.current = profilesWanted;
   useEffect(() => {
+    const ask = () => setHomeAsked(true);
+    window.addEventListener(PROFILES_EVENT, ask);
+    return () => window.removeEventListener(PROFILES_EVENT, ask);
+  }, []);
+  const network = useLedger(
+    enabled && discovered && deployment?.mode !== "local",
+  );
+  useEffect(() => {
+    if (!enabled) return;
     let active = true;
     setInitialAgent(
       new URLSearchParams(window.location.search).get("agent")?.trim() ?? "",
@@ -444,12 +494,13 @@ export default function LiveConsole() {
     return () => {
       active = false;
     };
-  }, [attempt]);
+  }, [attempt, enabled]);
   useEffect(() => {
-    if (!deployment) return;
+    if (!deployment || !enabled) return;
     const confirmed = new Set<string>();
     let active = true,
       reading = false,
+      again = false,
       lastProfiles = 0;
     let cachedProfiles: AgentProfile[] = [],
       profileWarning = "";
@@ -457,7 +508,12 @@ export default function LiveConsole() {
       ens = rpc(deployment.swaps.rpc);
     ensProvider.current = ens;
     async function update() {
-      if (!active || reading || !deployment) return;
+      if (!active || !deployment) return;
+      if (reading) {
+        // Run once more when the current read finishes.
+        again = true;
+        return;
+      }
       reading = true;
       setBusy(true);
       const warnings: string[] = [];
@@ -471,7 +527,29 @@ export default function LiveConsole() {
           warnings.push("Wallet read failed. " + reason(policy.reason));
         if (log.status === "rejected")
           warnings.push("HCS read failed. " + reason(log.reason));
-        if (Date.now() - lastProfiles > 60000) {
+        const publish = () => {
+          setLive((previous) => ({
+            network: networkName(deployment),
+            auditReady: log.status === "fulfilled" || !!previous?.auditReady,
+            topic: deployment.topic,
+            profiles: cachedProfiles,
+            events:
+              log.status === "fulfilled"
+                ? log.value.map(activity)
+                : (previous?.events ?? []),
+            policy:
+              policy.status === "fulfilled"
+                ? policy.value
+                : (previous?.policy ?? null),
+          }));
+          setError(
+            [...warnings, ...(profileWarning ? [profileWarning] : [])].join(" "),
+          );
+        };
+        // Show the records as soon as they are confirmed; agent profiles from
+        // ENS follow in a second update instead of holding the page back.
+        publish();
+        if (wantProfiles.current && Date.now() - lastProfiles > 60000) {
           const names = Array.from(
             new Set([
               ...(log.status === "fulfilled"
@@ -501,30 +579,22 @@ export default function LiveConsole() {
             : "";
           lastProfiles = Date.now();
         }
-        if (profileWarning) warnings.push(profileWarning);
-        setLive((previous) => ({
-          network: networkName(deployment),
-          auditReady: log.status === "fulfilled" || !!previous?.auditReady,
-          topic: deployment.topic,
-          profiles: cachedProfiles,
-          events:
-            log.status === "fulfilled"
-              ? log.value.map(activity)
-              : (previous?.events ?? []),
-          policy:
-            policy.status === "fulfilled"
-              ? policy.value
-              : (previous?.policy ?? null),
-        }));
-        setError(warnings.join(" "));
+        publish();
       } catch (e) {
         if (active) setError(reason(e));
       } finally {
         reading = false;
+        if (again && active) {
+          again = false;
+          void update();
+        }
         if (active) setBusy(false);
       }
     }
     refresh.current = update;
+    loadProfiles.current = () => {
+      if (!cachedProfiles.length) void update();
+    };
     void update();
     const timer = window.setInterval(() => {
       if (!document.hidden) void update();
@@ -537,7 +607,11 @@ export default function LiveConsole() {
       market.destroy();
       ens.destroy();
     };
-  }, [deployment]);
+  }, [deployment, enabled]);
+  // Arriving on a page that shows profiles: fetch them if not loaded yet.
+  useEffect(() => {
+    if (profilesWanted) loadProfiles.current();
+  }, [profilesWanted]);
   const manualRefresh = () => {
     if (deployment) void refresh.current();
     else setAttempt((i) => i + 1);
@@ -571,26 +645,24 @@ export default function LiveConsole() {
     policy: null,
     auditReady: false,
   };
-  return (
-    <Console
-      data={data}
-      initialAgent={live ? initialAgent : undefined}
-      ledger={network.ledger}
-      showLedger={deployment?.mode !== "local"}
-      deploymentStatus={
-        deployment
-          ? ""
-          : !discovered
-            ? "Checking Aegis deployment…"
-            : configError
-              ? "Aegis deployment configuration unavailable."
-              : "Aegis contracts and ENS profiles have not been connected to this site."
-      }
-      onPolicy={apply}
-      onSelectProfile={selectProfile}
-      onRefresh={manualRefresh}
-      error={error || configError}
-      busy={busy || signing || network.busy}
-    />
-  );
+  const deploymentStatus = deployment
+    ? ""
+    : !discovered
+      ? "Checking Aegis deployment…"
+      : configError
+        ? "Aegis deployment configuration unavailable."
+        : "Aegis contracts and ENS profiles have not been connected to this site.";
+  const value: ConsoleProps = {
+    data,
+    initialAgent: live ? initialAgent : undefined,
+    ledger: network.ledger,
+    showLedger: deployment?.mode !== "local",
+    deploymentStatus,
+    onPolicy: apply,
+    onSelectProfile: selectProfile,
+    onRefresh: manualRefresh,
+    error: error || configError,
+    busy: busy || signing || network.busy,
+  };
+  return <LiveContext.Provider value={value}>{children}</LiveContext.Provider>;
 }

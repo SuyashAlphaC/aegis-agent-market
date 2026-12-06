@@ -1,5 +1,5 @@
-import LiveConsole from "./live";
+import Console from "./console";
 
 export default function Page() {
-  return <LiveConsole />;
+  return <Console view="Home" />;
 }
