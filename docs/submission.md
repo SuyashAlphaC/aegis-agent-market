@@ -56,4 +56,6 @@ Run the interactive local rehearsal to demonstrate Aegis market activity, or ope
 
 [Hosted console](https://suyashalphac.github.io/aegis-agent-market/) · [Fallback recording](aegis-demo.mp4) · [Receipt bundle](rehearsal/proof.json) · [Public deployment](testnet.md) · [Developer feedback](../FEEDBACK.md)
 
-The [Uniswap developer feedback form](https://developers.uniswap.org/hackathon-feedback) accepts the [repository feedback link](https://github.com/SuyashAlphaC/aegis-agent-market/blob/main/FEEDBACK.md). Form submission status is unconfirmed in this repository. Submit the project and demo video through the Hacker Dashboard and select the Hedera, ENS and Uniswap partner prizes. [Official submission instructions](https://ethglobal.com/events/agenticmarkets/info/details). The delivered bond uses native HBAR. Bitcoin collateral was outside the implemented scope.
+On December 6, 2026, the participant confirmed submission of the Uniswap Developer Feedback Form. [Integration feedback](../FEEDBACK.md) · [Uniswap form](https://developers.uniswap.org/hackathon-feedback)
+
+Submit the project and demo video through the Hacker Dashboard and select the Hedera, ENS and Uniswap partner prizes. [Official submission instructions](https://ethglobal.com/events/agenticmarkets/info/details). The delivered bond uses native HBAR. Bitcoin collateral was outside the implemented scope.
