@@ -96,4 +96,4 @@ The last command re-runs the recorded query against the public Hedera Mirror Nod
 
 The verifier, HCS relay and reputation writer are trusted operators. Anyone with the published criteria, report and receipts can recompute an outcome. The HCS topic is authoritative for reputation. ENS caches `round(100 × (c + 1) / (c + 3f + 2))`; an unaccepted timeout carries no worker penalty. Five successful jobs score 86, and four successes plus one failure score 56. The two policy wallets have independent funds and budgets. Owners can recover funds after expiry or revocation.
 
-Built from scratch with AI coding assistance for ETHGlobal Agentic Markets. The sponsored public-network run, feedback form and event submission have separate evidence requirements. [Submission status](docs/submission.md)
+Built from scratch with AI coding assistance for ETHGlobal Agentic Markets. The team published its [original specification, build instructions, AI attribution and commit history](docs/build-process.md). The sponsored public-network run, feedback form and event submission have separate evidence requirements. [Submission status](docs/submission.md)
