@@ -6,6 +6,10 @@ On Hedera testnet the policy wallet paid 5 HBAR for V2 job 1. The verifier recom
 
 [Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Live console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Original rogue refund and Uniswap demo](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-testnet.mp4) · [Sponsor evidence](docs/submission.md) · [Public testnet runbook](docs/testnet.md)
 
+## Build history for judges
+
+The team committed the initial Aegis prototype on December 4, 2026. On December 6, we retrospectively split that single import into 50 smaller commits on `review/initial-import-split` so judges can review the code one component at a time. The 50th commit reproduces the original import exactly. For the development timeline and subsequent PR merges, follow `main`. [Original December 4 commit](https://github.com/SuyashAlphaC/aegis-agent-market/commit/a0601932dabc3d92494f9244081a3ec8b083119e) · [Review branch](https://github.com/SuyashAlphaC/aegis-agent-market/tree/review/initial-import-split) · [Main history](https://github.com/SuyashAlphaC/aegis-agent-market/commits/main/)
+
 ## Uniswap integration
 
 On Sepolia, the Aegis policy wallet spent **0.001 test ETH** through the Uniswap v4 Universal Router and received **47.103512 test USDC**, above the owner-approved minimum of **46.867994**. [Deployed wallet](https://sepolia.etherscan.io/address/0xA654BB8CDfE8854344A4C5a0f3c6bb1a7750C59a) · [Swap transaction](https://sepolia.etherscan.io/tx/0x8b1377d8e0dcd23aaecb989592603de507c53781b5c6ed89c309c6e99801b908)
@@ -96,4 +100,4 @@ The last command re-runs the recorded query against the public Hedera Mirror Nod
 
 The verifier, HCS relay and reputation writer are trusted operators. Anyone with the published criteria, report and receipts can recompute an outcome. The HCS topic is authoritative for reputation. ENS caches `round(100 × (c + 1) / (c + 3f + 2))`; an unaccepted timeout carries no worker penalty. Five successful jobs score 86, and four successes plus one failure score 56. The two policy wallets have independent funds and budgets. Owners can recover funds after expiry or revocation.
 
-Built from scratch with AI coding assistance for ETHGlobal Agentic Markets. The team published its [original specification, build instructions, AI attribution and commit history](docs/build-process.md). The sponsored public-network run, feedback form and event submission have separate evidence requirements. [Submission status](docs/submission.md)
+Built from scratch with AI coding assistance for ETHGlobal Agentic Markets. The team published its [original specification, build instructions and AI attribution](docs/build-process.md). The sponsored public-network run, feedback form and event submission have separate evidence requirements. [Submission status](docs/submission.md)
