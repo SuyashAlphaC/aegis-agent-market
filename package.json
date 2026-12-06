@@ -1,0 +1,45 @@
+{
+  "name": "aegis-agent-market",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "contracts": "forge build",
+    "test:contracts": "forge test",
+    "test:services": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run test:contracts && npm run test:services && npm run typecheck",
+    "demo": "tsx scripts/demo.ts",
+    "aegis": "bash scripts/aegis.sh",
+    "dev": "next dev web",
+    "build": "next build web --webpack && node -e \"require('node:fs').rmSync('web/out/local.json',{force:true})\"",
+    "start": "serve web/out -l 3000",
+    "demo:live": "tsx scripts/demo.ts --serve",
+    "demo:record": "tsx scripts/demo.ts --record",
+    "verify:contracts": "tsx --env-file-if-exists=.env scripts/verify-contracts.ts"
+  },
+  "dependencies": {
+    "@fontsource/dm-sans": "^5.2.0",
+    "@fontsource/ibm-plex-mono": "^5.2.0",
+    "@hashgraph/hedera-agent-kit": "4.0.0",
+    "@hiero-ledger/sdk": "2.90.1",
+    "ethers": "6.17.0",
+    "lossless-json": "^4.3.0",
+    "next": "16.5.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "playwright": "1.65.2",
+    "serve": "^14.2.0",
+    "tsx": "4.23.15",
+    "typescript": "~5.9.3"
+  }
+}
