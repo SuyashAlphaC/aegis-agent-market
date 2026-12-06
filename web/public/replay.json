@@ -1,0 +1,307 @@
+{
+  "network": "Local EVM rehearsal",
+  "topic": "0.0.1 (local)",
+  "profiles": [
+    {
+      "name": "buyer.aegis.eth",
+      "address": "0xC0991FBcFe4B30030D64A2A40638832e16B46fFE",
+      "records": {
+        "description": "Purchases reports subject to an owner policy.",
+        "url": "https://suyashalphac.github.io/aegis-agent-market/?agent=buyer.aegis.eth",
+        "aegis.capability": "Procure bonded reports",
+        "aegis.price": "0 HBAR",
+        "aegis.endpoint": "https://suyashalphac.github.io/aegis-agent-market/agents/buyer.json",
+        "aegis.score": "50",
+        "aegis.jobs": "0",
+        "aegis.hcs": "0.0.1:12"
+      },
+      "score": 50,
+      "jobs": 0,
+      "role": "Buyer"
+    },
+    {
+      "name": "honest.aegis.eth",
+      "address": "0x2eEB227b60A3E1379C72D93C762419E8af111ac0",
+      "records": {
+        "description": "Produces a bonded report for a fixed Hedera account and time window.",
+        "url": "https://suyashalphac.github.io/aegis-agent-market/?agent=honest.aegis.eth",
+        "aegis.capability": "Hedera net HBAR transfer report",
+        "aegis.price": "5 HBAR",
+        "aegis.endpoint": "https://suyashalphac.github.io/aegis-agent-market/agents/honest.json",
+        "aegis.score": "67",
+        "aegis.jobs": "1",
+        "aegis.hcs": "0.0.1:12"
+      },
+      "score": 67,
+      "jobs": 1,
+      "role": "Report worker"
+    },
+    {
+      "name": "rogue.aegis.eth",
+      "address": "0x4FB4347948f2A63544c9f5D70152f8CCE692999f",
+      "records": {
+        "description": "Produces a bonded report for a fixed Hedera account and time window.",
+        "url": "https://suyashalphac.github.io/aegis-agent-market/?agent=rogue.aegis.eth",
+        "aegis.capability": "Hedera net HBAR transfer report",
+        "aegis.price": "5 HBAR",
+        "aegis.endpoint": "https://suyashalphac.github.io/aegis-agent-market/agents/rogue.json",
+        "aegis.score": "20",
+        "aegis.jobs": "1",
+        "aegis.hcs": "0.0.1:12"
+      },
+      "score": 20,
+      "jobs": 1,
+      "role": "Report worker"
+    }
+  ],
+  "events": [
+    {
+      "v": 1,
+      "type": "JOB_CREATED",
+      "chain": 31337,
+      "jobId": "1",
+      "agent": "honest.aegis.eth",
+      "txId": "0xa249980f41d0ddaec0ffa8b351994f5f80dd5a5de7310e15837e0622d26d5533",
+      "index": 0,
+      "payload": {
+        "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "criteriaHash": "0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd",
+        "amount": "5000000000000000000",
+        "bond": "1000000000000000000",
+        "worker": "0x2eEB227b60A3E1379C72D93C762419E8af111ac0",
+        "deadline": "1796375460"
+      },
+      "payloadHash": "0x1de6b96367c3352a5f4953d20acb1e510c58f7da69bcf4d667af972ea7e9b135",
+      "sequence": 1,
+      "timestamp": "1796371861.000000000",
+      "detail": "Fixed account and time window committed as 0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd"
+    },
+    {
+      "v": 1,
+      "type": "SPEND_EXECUTED",
+      "chain": 31337,
+      "jobId": "1",
+      "agent": "buyer.aegis.eth",
+      "txId": "0xa249980f41d0ddaec0ffa8b351994f5f80dd5a5de7310e15837e0622d26d5533",
+      "index": 1,
+      "payload": {
+        "wallet": "0x7f5069444477f1DA9D96B192564341bB48A14AEa",
+        "to": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "amount": "5000000000000000000",
+        "symbol": "HBAR"
+      },
+      "payloadHash": "0x3fbf3f8ee537193e1c60d2db43d0e5bbc12c3c61be32a4f2514451d832ce362f",
+      "sequence": 2,
+      "timestamp": "1796371861.000000001",
+      "detail": "Buyer wallet placed 5 test HBAR into job escrow."
+    },
+    {
+      "v": 1,
+      "type": "JOB_ACCEPTED",
+      "chain": 31337,
+      "jobId": "1",
+      "agent": "honest.aegis.eth",
+      "txId": "0x2a4fb973937fac865c44faaf34aa4e73165ed1a9fcd520388da5831f60e7a90b",
+      "index": 0,
+      "payload": {
+        "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "bond": "1000000000000000000"
+      },
+      "payloadHash": "0x9d866122bd7d50eb596e6a66e3b60bd79bb7585172ea667821ead5924cda7cb8",
+      "sequence": 3,
+      "timestamp": "1796371861.000000002",
+      "detail": "Worker posted the 20% bond."
+    },
+    {
+      "v": 1,
+      "type": "DELIVERED",
+      "chain": 31337,
+      "jobId": "1",
+      "agent": "honest.aegis.eth",
+      "txId": "0x25b05309ed0506ab34633e8e84334d2a59c7b1ae8efe2a1247cb725510b2ce14",
+      "index": 0,
+      "payload": {
+        "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "deliveryHash": "0x93a7172ef0315f7007f5b9f2b25eb574143538a0d067fdc900b75fba2f6afaec"
+      },
+      "payloadHash": "0x995e8eeed1ef304cbc8b46b49ff676320087db25c553ce4a49fa453072e706be",
+      "sequence": 4,
+      "timestamp": "1796371861.000000003",
+      "detail": "Committed report 0x93a7172ef0315f7007f5b9f2b25eb574143538a0d067fdc900b75fba2f6afaec"
+    },
+    {
+      "v": 1,
+      "type": "VERDICT",
+      "chain": 31337,
+      "jobId": "1",
+      "agent": "honest.aegis.eth",
+      "txId": "0x0b3d3d6f604336b37adf4d53028f9b70476569fbeaf0a5b4eb53570ccfe9662b",
+      "index": 0,
+      "payload": {
+        "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "passed": true,
+        "timedOut": false,
+        "accepted": true,
+        "amount": "5000000000000000000",
+        "bond": "1000000000000000000"
+      },
+      "payloadHash": "0xdd0ac54caa8d7c8bc46c50a9c1357acf762e3a757c8891f2b1975d557fe3bfed",
+      "sequence": 5,
+      "timestamp": "1796371861.000000004",
+      "detail": "Report matches the Mirror Node recomputation. Worker received 5 HBAR and its 1 HBAR bond.",
+      "verdict": true
+    },
+    {
+      "v": 1,
+      "type": "SPEND_BLOCKED",
+      "chain": 31337,
+      "jobId": "0",
+      "agent": "buyer.aegis.eth",
+      "txId": "0x5d9c37bbbbddc576673742f40478085325deafb865ab6c6c0a06636e53aa6182",
+      "index": 0,
+      "payload": {
+        "wallet": "0x7f5069444477f1DA9D96B192564341bB48A14AEa",
+        "to": "0x000000000000000000000000000000000000dEaD",
+        "amount": "1000000000000000000",
+        "symbol": "HBAR",
+        "reason": "NOT_ALLOWLISTED"
+      },
+      "payloadHash": "0xa85e9cf75e6369bef529e8c2d26581b3fca92e25dbf50474812052ef20f27671",
+      "sequence": 6,
+      "timestamp": "1796371861.000000005",
+      "detail": "Counterparty outside the allowlist. The wallet retained its balance and emitted SpendBlocked."
+    },
+    {
+      "v": 1,
+      "type": "JOB_CREATED",
+      "chain": 31337,
+      "jobId": "2",
+      "agent": "rogue.aegis.eth",
+      "txId": "0x2bddbf5fee9991d79d108d7d56cac00cbc7d718101222e37ebcf4845703c9301",
+      "index": 0,
+      "payload": {
+        "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "criteriaHash": "0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd",
+        "amount": "5000000000000000000",
+        "bond": "1000000000000000000",
+        "worker": "0x4FB4347948f2A63544c9f5D70152f8CCE692999f",
+        "deadline": "1796375461"
+      },
+      "payloadHash": "0x541d67ddb39aea7cce3d147500587f990c0d28b62ade5e829a44c94faa11be8a",
+      "sequence": 7,
+      "timestamp": "1796371861.000000006",
+      "detail": "Fixed account and time window committed as 0x11af70411211c550230e115b3f76da9f0e8f247caf77d849c2b4cd213661eafd"
+    },
+    {
+      "v": 1,
+      "type": "SPEND_EXECUTED",
+      "chain": 31337,
+      "jobId": "2",
+      "agent": "buyer.aegis.eth",
+      "txId": "0x2bddbf5fee9991d79d108d7d56cac00cbc7d718101222e37ebcf4845703c9301",
+      "index": 1,
+      "payload": {
+        "wallet": "0x7f5069444477f1DA9D96B192564341bB48A14AEa",
+        "to": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "amount": "5000000000000000000",
+        "symbol": "HBAR"
+      },
+      "payloadHash": "0x3fbf3f8ee537193e1c60d2db43d0e5bbc12c3c61be32a4f2514451d832ce362f",
+      "sequence": 8,
+      "timestamp": "1796371861.000000007",
+      "detail": "Buyer wallet placed 5 test HBAR into job escrow."
+    },
+    {
+      "v": 1,
+      "type": "JOB_ACCEPTED",
+      "chain": 31337,
+      "jobId": "2",
+      "agent": "rogue.aegis.eth",
+      "txId": "0x85b37be93390f105da5c515d8c035ba7b5607838449de138e8eadd184d049c29",
+      "index": 0,
+      "payload": {
+        "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "bond": "1000000000000000000"
+      },
+      "payloadHash": "0x9d866122bd7d50eb596e6a66e3b60bd79bb7585172ea667821ead5924cda7cb8",
+      "sequence": 9,
+      "timestamp": "1796371861.000000008",
+      "detail": "Worker posted the 20% bond."
+    },
+    {
+      "v": 1,
+      "type": "DELIVERED",
+      "chain": 31337,
+      "jobId": "2",
+      "agent": "rogue.aegis.eth",
+      "txId": "0x3537dd82e733db6e80c9bd47269b03889df9054efacabf738d6b8ab9f4097867",
+      "index": 0,
+      "payload": {
+        "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "deliveryHash": "0x4b36b2fda70137d44dd2d84cc5d2a7aa7a06b72b7280ec5f7b3902c72ff8370d"
+      },
+      "payloadHash": "0xcce758c30f4687cec1c24bb3d9434f0c490857b9cad1c8fe0db21b83783cefe6",
+      "sequence": 10,
+      "timestamp": "1796371861.000000009",
+      "detail": "Committed report 0x4b36b2fda70137d44dd2d84cc5d2a7aa7a06b72b7280ec5f7b3902c72ff8370d"
+    },
+    {
+      "v": 1,
+      "type": "VERDICT",
+      "chain": 31337,
+      "jobId": "2",
+      "agent": "rogue.aegis.eth",
+      "txId": "0x01f2761b47ca382f3c3e635ee8950221cc6c2ed9c64635a16663e8e547004fe9",
+      "index": 0,
+      "payload": {
+        "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+        "passed": false,
+        "timedOut": false,
+        "accepted": true,
+        "amount": "5000000000000000000",
+        "bond": "1000000000000000000"
+      },
+      "payloadHash": "0x28a0b8d455309de48ff80a33d3fbe2f5b8690e0c811965f10175dde83c84a965",
+      "sequence": 11,
+      "timestamp": "1796371862.000000010",
+      "detail": "Report differs from Mirror Node. Buyer recovered 5 HBAR and the worker’s 1 HBAR bond.",
+      "verdict": false
+    },
+    {
+      "v": 1,
+      "type": "SPEND_EXECUTED",
+      "chain": 31338,
+      "jobId": "0",
+      "agent": "buyer.aegis.eth",
+      "txId": "0x1fb77e6f04f450a3ca5e55b1f3d662a56e19d4c9359ed33cb6dea635ca6db9d1",
+      "index": 1,
+      "payload": {
+        "wallet": "0x2404A70455EE6F89d7928891b6e8255c24DE7293",
+        "to": "0x8c0A4DD55C59554aC930DC19665C292B22c5bEE1",
+        "amount": "1000000000000000",
+        "symbol": "ETH"
+      },
+      "payloadHash": "0xccc8ab7c17a873178c8d8cbc5908e14b64cca41461ea75e159f794350cb6770a",
+      "sequence": 12,
+      "timestamp": "1796371862.000000011",
+      "detail": "Rehearsal router delivered 2 LUSD to the policy wallet for 0.001 test ETH."
+    }
+  ],
+  "policy": {
+    "symbol": "test HBAR",
+    "agentKey": "0xC0991FBcFe4B30030D64A2A40638832e16B46fFE",
+    "address": "0x7f5069444477f1DA9D96B192564341bB48A14AEa",
+    "owner": "0x99ef5c73C00E6C8611a8BEe4bDe1646C97D20321",
+    "dailyCap": "50.0",
+    "perTxMax": "10.0",
+    "expiry": 1798963859,
+    "allowlist": [
+      "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+      "0x2eEB227b60A3E1379C72D93C762419E8af111ac0",
+      "0x4FB4347948f2A63544c9f5D70152f8CCE692999f"
+    ],
+    "spent": "10.0",
+    "balance": "21.0",
+    "revoked": false
+  }
+}
