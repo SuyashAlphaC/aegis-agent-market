@@ -1,0 +1,16 @@
+{
+  "network": "296",
+  "sales": "0x319B7Ae2d00e7f7c0301AcA4340deb0430A2C373",
+  "escrow": "0x504915f9e5589aB851a4BC752952437BfFE0C76A",
+  "order": "2",
+  "criteria": {
+    "schema": "hedera-net-hbar/v1",
+    "account": "0.0.11740486",
+    "start": "1796461110.000000000",
+    "end": "1796461500.000000000"
+  },
+  "criteriaHash": "0xe9485fbf453787c46272ec053bc4eda2d233dee42cc2c48b94057ef1740bd5b9",
+  "deliveryHash": "0xd26b3d6c9f47d11e7381ea367ac6925eb0c70db58697d529e1f3707382ec8b57",
+  "transactions": "1",
+  "netTinybar": "300000000"
+}
