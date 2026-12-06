@@ -30,6 +30,12 @@ The snapshot covers both merchant orders from deployment through order #2 settle
 
 The snapshot was published to Hedera Consensus Service on Hedera Testnet topic `0.0.11749151` as message `1`. Run `npm run reports:ledger -- --verify-hcs 0.0.11749151 1` to verify the ledger accounting and compare the downloaded message with the snapshot. [HashScan topic](https://hashscan.io/testnet/topic/0.0.11749151) · [Submission receipt](https://hashscan.io/testnet/transaction/1796491528.735977193) · [Mirror Node message](https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11749151/messages/1)
 
+### Agent identity and discovery
+
+Aegis Report Agent is ERC-8004 agent `#400` on Hedera Testnet (chain ID `296`). Its registration stores a checkout endpoint, the `hedera-net-hbar/v1` capability, the 8 test HBAR report price, and the HCS ledger topic. The registration is owned by Aegis’s dedicated publisher account `0.0.11749149`. Report sales and supplier costs run through the ReportSales contract described above. [Identity registry](https://hashscan.io/testnet/contract/0.0.7919997) · [Registration receipt](https://hashscan.io/testnet/transaction/1796498751.813421104) · [Metadata receipt](https://hashscan.io/testnet/transaction/1796498813.854756814)
+
+Run `npm run reports:discover -- hedera-net-hbar/v1` from a repo checkout with dependencies installed. The client searches registry events across dates, newest first, and reads inline JSON, public HTTPS and IPFS registration documents. Optional UTC arguments scope the search by inclusive end date and then start date. For the recorded day use `npm run reports:discover -- hedera-net-hbar/v1 2026-12-05 2026-12-05`. It reads the public registry events, finds the matching registration, checks its current token URI and owner, and prints the checkout URL. Discovery uses read-only public endpoints and needs no wallet or API key. [8004scan Testnet profile](https://testnet.8004scan.io/agents/hedera-testnet/400) · [8004scan JSON record](https://api.8004scan.io/api/v1/agents/296/400)
+
 ## Original public run on V1
 
 | Track | What ran | Evidence |
