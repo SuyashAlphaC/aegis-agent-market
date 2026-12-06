@@ -9,7 +9,7 @@
   "scripts": {
     "contracts": "forge build",
     "test:contracts": "forge test",
-    "test:services": "tsx --test test/*.test.ts",
+    "test:services": "tsx --test test/*.test.ts test/*.test.mjs",
     "test:reports:browser": "tsx scripts/check-paid-reports.ts",
     "reports:deploy": "tsx scripts/deploy-paid-reports.ts",
     "reports:discover": "node scripts/discover-report-agent.mjs",
@@ -33,6 +33,7 @@
     "@hashgraph/hedera-agent-kit": "4.0.0",
     "@hiero-ledger/sdk": "2.90.1",
     "ethers": "6.17.0",
+    "ipaddr.js": "^2.2.0",
     "lossless-json": "^4.3.0",
     "next": "16.5.0",
     "react": "^19.2.0",
