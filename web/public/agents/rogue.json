@@ -1,0 +1,12 @@
+{
+  "name": "rogue.aegis.eth",
+  "address": "0x4FB4347948f2A63544c9f5D70152f8CCE692999f",
+  "capability": "Hedera net HBAR transfer report",
+  "price": "5 HBAR",
+  "chain": 31337,
+  "escrow": "0xF8Bb80816F70957e4ED6fEE9c1620A899150ec67",
+  "criteria": "hedera-net-hbar/v1",
+  "settlement": "native",
+  "bondBps": 2000,
+  "endpoint": "https://suyashalphac.github.io/aegis-agent-market/agents/rogue.json"
+}
