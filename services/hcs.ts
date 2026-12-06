@@ -29,13 +29,14 @@ export function operator() {
   };
 }
 
-type Pending = { state: "pending" | "done"; id: string; created: number };
-type Operation = "CONSENSUSCREATETOPIC" | "CONSENSUSSUBMITMESSAGE";
+export type Pending = { state: "pending" | "done"; id: string; created: number };
+export type Operation = "CONSENSUSCREATETOPIC" | "CONSENSUSSUBMITMESSAGE";
 type MirrorTransaction = {
   transaction_id: string;
   name: string;
   result: string;
   entity_id: string;
+  consensus_timestamp: string;
 };
 const topicId = /^0\.0\.[1-9]\d*$/;
 const recoveryDelay = 180_000;
@@ -101,10 +102,10 @@ async function lookupFinalTransaction(
 }
 
 type Recovery =
-  | { kind: "complete"; entity: string }
+  | { kind: "complete"; entity: string; sequence?: string; timestamp?: string }
   | { kind: "retry" }
   | { kind: "expired" };
-async function recover(
+export async function recover(
   client: Client,
   mirror: string,
   item: Pending,
@@ -124,7 +125,7 @@ async function recover(
     const entity = expectedTopic ?? String(receipt.topicId ?? "");
     if (!topicId.test(entity))
       throw Error("HCS success receipt missing topic ID for " + item.id);
-    return { kind: "complete", entity };
+    return { kind: "complete", entity, sequence: receipt.topicSequenceNumber?.toString() };
   }
   const result = await lookupFinalTransaction(mirror, item);
   if (!result) return { kind: "expired" };
@@ -136,7 +137,7 @@ async function recover(
     throw Error(
       "Unexpected HCS transaction or topic in mirror receipt for " + item.id,
     );
-  return { kind: "complete", entity: result.entity_id };
+  return { kind: "complete", entity: result.entity_id, timestamp: result.consensus_timestamp };
 }
 
 export async function createTopic(dir: string, mirror: string) {

@@ -106,6 +106,37 @@ export function useLedger(enabled: boolean) {
   }, [enabled]);
   return { ledger, busy, refresh: useCallback(() => refresh.current(), []) };
 }
+const typeNames: Record<string, string> = {
+  CONSENSUSSUBMITMESSAGE: "Consensus message",
+  CONSENSUSCREATETOPIC: "Create topic",
+  CONSENSUSUPDATETOPIC: "Update topic",
+  CRYPTOTRANSFER: "Crypto transfer",
+  CRYPTOCREATEACCOUNT: "Create account",
+  CRYPTOUPDATEACCOUNT: "Update account",
+  CRYPTOAPPROVEALLOWANCE: "Approve allowance",
+  CONTRACTCALL: "Contract call",
+  CONTRACTCREATEINSTANCE: "Create contract",
+  ETHEREUMTRANSACTION: "Ethereum transaction",
+  TOKENMINT: "Token mint",
+  TOKENBURN: "Token burn",
+  TOKENASSOCIATE: "Token associate",
+  TOKENCREATION: "Token creation",
+  FILEAPPEND: "File append",
+  FILECREATE: "File create",
+  FILEUPDATE: "File update",
+  SCHEDULECREATE: "Schedule create",
+  SCHEDULESIGN: "Schedule sign",
+};
+function typeName(type: string) {
+  return (
+    typeNames[type] ??
+    type.charAt(0) + type.slice(1).toLowerCase().replace(/_/g, " ")
+  );
+}
+function resultTone(result: string) {
+  return result === "SUCCESS" ? "ok" : /FAIL|INVALID|REVERT|INSUFFICIENT/.test(result) ? "fail" : "";
+}
+
 export function LedgerPanel({
   ledger,
   full,
@@ -174,16 +205,22 @@ export function LedgerPanel({
         >
           <summary>
             <span>
-              <strong>{t.type}</strong>
+              <strong className="ledger-type" title={t.type}>
+                {typeName(t.type)}
+              </strong>
               <small>{t.id}</small>
             </span>
-            <span className="ledger-result">{t.result}</span>
+            <span className={"ledger-result " + resultTone(t.result)}>
+              {t.result === "SUCCESS" ? "Success" : t.result}
+            </span>
             <time>
               {new Date(Number(t.timestamp) * 1000).toISOString().slice(11, 19)}{" "}
               UTC
             </time>
           </summary>
           <dl className="facts">
+            <dt>Type</dt>
+            <dd>{t.type}</dd>
             <dt>Consensus timestamp</dt>
             <dd>{t.timestamp}</dd>
             <dt>Transaction fee</dt>

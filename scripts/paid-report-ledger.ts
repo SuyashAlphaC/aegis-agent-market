@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
-  AccountId, Client, Hbar, PublicKey, TopicCreateTransaction, TopicMessageSubmitTransaction,
+  AccountId, Client, Hbar, PublicKey, TopicCreateTransaction, TopicMessageSubmitTransaction, TransactionId,
 } from "@hiero-ledger/sdk";
 import { Interface, SigningKey, getAddress, getBytes, keccak256 } from "ethers";
+import { recover, type Operation } from "../services/hcs";
+import { ledgerIntent } from "../services/ledger-intent";
+import { save } from "../services/chain";
 import ledger from "../docs/paid-report-ledger.json";
 import { publicMirror } from "../services/mirror";
 import { canonical, digest } from "../services/model";
@@ -165,54 +168,69 @@ async function publish() {
   const key = PublicKey.fromBytesECDSA(getBytes(SigningKey.computePublicKey(`0x${uncompressed}`, true)));
   const address = getAddress(`0x${key.toEvmAddress().replace(/^0x/, "")}`);
   const fundingPath = `/api/v1/accounts/${address}`;
-  const minimumTinybar = topic ? 30_000_000 : 200_000_000;
-  console.log(`Hedera Testnet publisher ${address} needs ${topic ? "0.3" : "2"} test HBAR to continue.`);
-  console.log("Waiting for funds. Restarting this command reuses the same Windows signer and public address.");
-  let account: FundingAccount | null = null;
-  let lastError = "";
+  console.log(`Hedera Testnet publisher ${address}. Waiting for an activated account.`);
+  let account = await mirror<FundingAccount>(fundingPath, true);
   while (!account) {
-    const candidate = await mirror<FundingAccount>(fundingPath, true).catch((error: unknown) => {
-      const message = error instanceof Error ? error.message : String(error);
-      if (message !== lastError) console.warn(`Retrying the funding check. ${message}`);
-      lastError = message;
-      return null;
-    });
-    if (candidate && candidate.balance.balance >= minimumTinybar) {
-      account = candidate;
-      break;
-    }
     await delay(5000);
+    account = await mirror<FundingAccount>(fundingPath, true);
   }
+  const payer = AccountId.fromString(account.account);
   const client = Client.forTestnet({ scheduleNetworkUpdate: false })
     .setOperatorWith(AccountId.fromString(account.account), key, signHederaTransaction)
     .setRequestTimeout(20_000);
   try {
     await mkdir(stateDir, { recursive: true });
-    if (!topic) {
-      const create = new TopicCreateTransaction()
-        .setTopicMemo("Aegis paid reports ledger, December 5 2026")
-        .setSubmitKey(key)
-        .setMaxTransactionFee(new Hbar(1.5))
-        .freezeWith(client);
-      console.log(`Topic creation transaction ${create.transactionId}`);
-      const created = await (await create.execute(client)).getReceipt(client);
-      topic = created.topicId?.toString();
-      if (!topic || !topicIdPattern.test(topic)) throw Error("Topic creation receipt is missing the topic ID");
-      await writeFile(checkpoint, JSON.stringify({ topic }) + "\n");
+    const journal = fileURLToPath(checkpoint);
+    async function execute(operation: Operation, target?: string): Promise<string> {
+      const cost = target ? 30_000_000 : 200_000_000;
+      for (let attempt = 0; ; attempt++) {
+        const path = journal + "." + operation + "." + attempt;
+        const { pending, fresh } = await ledgerIntent(path, payer);
+        if (!fresh) {
+          const found = await recover(client, publicMirror, pending, operation, target);
+          if (found.kind === "expired") continue;
+          if (found.kind === "complete") {
+            if (!target) return found.entity;
+            if (found.sequence && found.sequence !== "0") return found.sequence;
+            const message = await evidence<{ topic_id: string; sequence_number: number }>(
+              "/api/v1/topics/messages/" + found.timestamp,
+            );
+            assert.equal(message.topic_id, target);
+            return String(message.sequence_number);
+          }
+        }
+        let balance = await evidence<FundingAccount>(fundingPath);
+        if (balance.balance.balance < cost) {
+          console.log(`Waiting for ${cost / 1e8} test HBAR at ${address}.`);
+          do {
+            await delay(5000);
+            balance = await evidence<FundingAccount>(fundingPath);
+          } while (balance.balance.balance < cost);
+          // Reconcile this same ID after the wait; its validity window may have passed.
+          attempt--;
+          continue;
+        }
+        const tx = target
+          ? new TopicMessageSubmitTransaction().setTopicId(target).setMessage(body).setMaxChunks(1).setMaxTransactionFee(new Hbar(0.3))
+          : new TopicCreateTransaction().setTopicMemo("Aegis paid reports ledger, December 5 2026").setSubmitKey(key).setMaxTransactionFee(new Hbar(1.5));
+        tx.setTransactionId(TransactionId.fromString(pending.id)).setTransactionValidDuration(120).setRegenerateTransactionId(false);
+        console.log(operation, pending.id);
+        const receipt = await (await tx.execute(client)).getReceipt(client);
+        const result = target ? receipt.topicSequenceNumber : receipt.topicId;
+        if (!result) throw Error("Missing HCS receipt field for " + pending.id);
+        return result.toString();
+      }
     }
-    console.log(`HCS topic ${topic}`);
-    const submit = new TopicMessageSubmitTransaction()
-      .setTopicId(topic)
-      .setMessage(body)
-      .setMaxChunks(1)
-      .setMaxTransactionFee(new Hbar(0.3))
-      .freezeWith(client);
-    console.log(`Ledger submission transaction ${submit.transactionId}`);
-    const published = await (await submit.execute(client)).getReceipt(client);
-    const sequence = published.topicSequenceNumber?.toString();
-    if (!sequence) throw Error("HCS submit receipt is missing the sequence number");
-    await writeFile(checkpoint, JSON.stringify({ topic, sequence }) + "\n");
-    console.log(`Confirmed HCS message ${topic}/${sequence}`);
+    if (!topic) {
+      topic = await execute("CONSENSUSCREATETOPIC");
+      assert.match(topic, topicIdPattern);
+      save(journal, { topic });
+    }
+    // A previous publisher version may have confirmed submission and saved only its topic.
+    const first = await mirror<{ message: string }>(`/api/v1/topics/${topic}/messages/1`, true);
+    const sequence = first && Buffer.from(first.message, "base64").toString("utf8") === body
+      ? "1" : await execute("CONSENSUSSUBMITMESSAGE", topic);
+    save(journal, { topic, sequence });
     await verifyMessage(topic, sequence, true);
   } finally {
     client.close();
