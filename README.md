@@ -6,6 +6,15 @@ On Hedera testnet the policy wallet paid 5 HBAR for V2 job 1. The verifier recom
 
 [Open Aegis](https://suyashalphac.github.io/aegis-agent-market/) · [Live console](https://suyashalphac.github.io/aegis-agent-market/#console) · [Original rogue refund and Uniswap demo](https://github.com/SuyashAlphaC/aegis-agent-market/raw/refs/heads/main/docs/aegis-testnet.mp4) · [Sponsor evidence](docs/submission.md) · [Public testnet runbook](docs/testnet.md)
 
+## Uniswap integration
+
+On Sepolia, the Aegis policy wallet spent **0.001 test ETH** through the Uniswap v4 Universal Router and received **47.103512 test USDC**, above the owner-approved minimum of **46.867994**. [Deployed wallet](https://sepolia.etherscan.io/address/0xA654BB8CDfE8854344A4C5a0f3c6bb1a7750C59a) · [Swap transaction](https://sepolia.etherscan.io/tx/0x8b1377d8e0dcd23aaecb989592603de507c53781b5c6ed89c309c6e99801b908)
+
+1. The buyer requests an exact-input v4 quote from the Uniswap Trading API, checks the wallet recipient and minimum output, and validates the router transaction returned by the API. [Quote and calldata checks](https://github.com/SuyashAlphaC/aegis-agent-market/blob/304818f27c1991d0b29cb42105589c899a15aa15/services/swap.ts#L15-L110)
+2. The owner approves the exact payload. The agent submits the swap, and the wallet enforces its spending limits and checks how many tokens it actually received. [Owner and agent calls](https://github.com/SuyashAlphaC/aegis-agent-market/blob/304818f27c1991d0b29cb42105589c899a15aa15/services/swap.ts#L113-L149) · [Solidity enforcement](https://github.com/SuyashAlphaC/aegis-agent-market/blob/304818f27c1991d0b29cb42105589c899a15aa15/src/PolicyWallet.sol#L173-L222)
+
+Our [developer feedback](FEEDBACK.md) covers contract-wallet routing, minimum output after fees, and Sepolia testing.
+
 ## Reproduce the demo
 
 Use Node 24, npm, and Foundry with `forge` and `anvil` on PATH. Linux and macOS with Bash can run the rehearsal. The public-network CLI also uses `flock`. The first installation downloads dependencies and Solidity 0.8.28. Each subsequent offline rehearsal creates fresh, disposable accounts and two local chains.
