@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import {
   Fragment,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -11,7 +11,13 @@ import {
 } from "react";
 
 import { LedgerPanel, type Ledger } from "./ledger";
-import Presentation, { Brand, type WorkspaceView } from "./presentation";
+import { useRouter } from "next/navigation";
+import { RoleIcon, iconFor, roleIcons } from "./role-icons";
+import { useLive } from "./live";
+import Presentation, { Closing, SiteHeader, type WorkspaceView } from "./presentation";
+import { Ago, Copyable, RefreshIcon, relativeTime, useNow } from "./ui";
+import Reports from "./reports/reports";
+import "./workspace.css";
 
 export type PolicyDraft = {
   dailyCap: string;
@@ -72,29 +78,14 @@ export type ConsoleProps = {
 };
 
 type View = WorkspaceView;
-const anchors: Record<View | "Presentation", string> = {
-  Overview: "console",
-  Activity: "activity",
-  Agents: "agents",
-  Policy: "policy",
-  Presentation: "presentation",
+/** Every console area is its own page. */
+export const routes: Record<View, string> = {
+  Overview: "/overview/",
+  Activity: "/activity/",
+  Agents: "/agents/",
+  Policy: "/policy/",
+  Reports: "/reports/",
 };
-function locationView(): View | "Presentation" {
-  if (typeof window === "undefined") return "Presentation";
-  const url = new URL(window.location.href);
-  const view = Object.entries(anchors).find(
-    ([, v]) => "#" + v === url.hash,
-  )?.[0] as View | "Presentation" | undefined;
-  return (
-    view ??
-    (url.searchParams.has("agent")
-      ? "Agents"
-      : url.searchParams.has("mode")
-        ? "Overview"
-        : "Presentation")
-  );
-}
-const views: View[] = ["Overview", "Activity", "Agents", "Policy"];
 
 function short(value: string) {
   return value.length > 20 ? value.slice(0, 8) + "…" + value.slice(-6) : value;
@@ -146,9 +137,17 @@ const eventNames: Record<string, string> = {
   SPEND_BLOCKED: "Spend blocked",
 };
 
+const eventSigns: Record<string, { tone: string; sign: string }> = {
+  JOB_CREATED: { tone: "info", sign: "+" },
+  JOB_ACCEPTED: { tone: "info", sign: "◆" },
+  DELIVERED: { tone: "info", sign: "↑" },
+  REVIEW_EXPIRED: { tone: "warning", sign: "↺" },
+  SPEND_EXECUTED: { tone: "neutral", sign: "→" },
+};
+
 function eventStyle(event: AuditEvent) {
   if (event.type === "SPEND_BLOCKED")
-    return { title: "Spend blocked", tone: "negative", sign: "×" };
+    return { title: "Spend blocked", tone: "warning", sign: "⊘" };
   if (event.type === "VERDICT" && event.verdict !== undefined) {
     return event.verdict
       ? { title: "Job verified", tone: "positive", sign: "✓" }
@@ -156,9 +155,14 @@ function eventStyle(event: AuditEvent) {
   }
   return {
     title: eventNames[event.type] ?? event.type,
-    tone: "neutral",
-    sign: "·",
+    ...(eventSigns[event.type] ?? { tone: "neutral", sign: "·" }),
   };
+}
+
+function expiryText(seconds: number, now: number) {
+  if (!seconds) return "No expiry";
+  const ms = seconds * 1000;
+  return ms <= now ? "Expired " + relativeTime(ms, now) : "Expires " + relativeTime(ms, now);
 }
 
 function WalletInstrument() {
@@ -166,13 +170,11 @@ function WalletInstrument() {
     <div className="seal-art" aria-hidden="true">
       <div className="seal-grid" />
       <div className="instrument-orbit">
-        <i />
-        <img
-          src={
-            (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/visuals/cortex.webp"
-          }
-          alt=""
-        />
+        {/* The Aegis mark; the outer span carries the glow so the shape's
+            clip-path doesn't cut it off. */}
+        <span className="orbit-mark">
+          <span />
+        </span>
       </div>
     </div>
   );
@@ -186,6 +188,15 @@ function WalletSummary({
   open: () => void;
 }) {
   const used = policy ? percent(policy.spent, policy.dailyCap) : 0;
+  const now = useNow() || Date.now();
+  const expired = !!policy?.expiry && policy.expiry * 1000 <= now;
+  const state = !policy
+    ? null
+    : policy.revoked
+      ? { label: "Revoked", tone: "negative" }
+      : expired
+        ? { label: "Expired", tone: "warning" }
+        : { label: "Active", tone: "positive" };
   return (
     <section className="wallet-summary" aria-labelledby="wallet-heading">
       <WalletInstrument />
@@ -195,27 +206,71 @@ function WalletSummary({
             ▱
           </span>{" "}
           Policy wallet
+          {state && (
+            <span className={"state-chip " + state.tone}>{state.label}</span>
+          )}
         </div>
         <h2 id="wallet-heading">Daily spending cap</h2>
         <div className="cap-amount">
-          {policy?.dailyCap ?? "—"} <span>{policy?.symbol}</span>
+          {policy?.dailyCap ?? "—"} <span>{policy?.symbol ?? "HBAR"}</span>
         </div>
-        {policy && (
-          <div className="meter-group">
-            <div
-              className="meter"
-              aria-label={used + "% of daily cap used"}
-              role="img"
-            >
-              <i style={{ width: Math.min(100, used) + "%" }} />
-            </div>
-            <p>
-              {policy.spent} {policy.symbol} spent in this window
-            </p>
+        {/* Rendered with placeholders while loading, so the card keeps its
+            height and nothing below it jumps when the data arrives. */}
+        <div className="meter-group" aria-busy={!policy}>
+          <div
+            className={"meter" + (used >= 80 ? " hot" : "")}
+            aria-label={policy ? used + "% of daily cap used" : "Usage loading"}
+            role="img"
+          >
+            <i style={{ width: Math.min(100, used) + "%" }} />
           </div>
-        )}
+          <p>
+            <strong>
+              {policy ? policy.spent + " " + policy.symbol : "— HBAR"}
+            </strong>{" "}
+            spent in this window{policy && " · " + used + "% used"}
+          </p>
+        </div>
+        <dl className="wallet-stats">
+          <div>
+            <dt>Per transaction</dt>
+            <dd>
+              {policy?.perTxMax ?? "—"} <small>{policy?.symbol ?? "HBAR"}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Balance</dt>
+            <dd>
+              {policy?.balance ?? "—"} <small>{policy?.symbol ?? "HBAR"}</small>
+            </dd>
+          </div>
+          <div>
+            <dt>Allowlist</dt>
+            <dd>
+              {policy?.allowlist.length ?? "—"}{" "}
+              {policy && (
+                <small>
+                  {policy.allowlist.length === 1 ? "party" : "parties"}
+                </small>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>Authority</dt>
+            <dd
+              className="wallet-expiry"
+              title={
+                policy?.expiry
+                  ? utcDate(new Date(policy.expiry * 1000), true)
+                  : undefined
+              }
+            >
+              {policy ? expiryText(policy.expiry, now) : "—"}
+            </dd>
+          </div>
+        </dl>
         <button className="dark-btn" onClick={open}>
-          Manage policy
+          Manage policy <span aria-hidden="true">→</span>
         </button>
       </div>
     </section>
@@ -234,6 +289,29 @@ function EventFeed({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<number | null>(null);
+  const search = useRef<HTMLInputElement>(null);
+  const counts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of events) map.set(e.type, (map.get(e.type) ?? 0) + 1);
+    return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [events]);
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        e.key === "/" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !target?.closest("input, textarea, select, [contenteditable]")
+      ) {
+        e.preventDefault();
+        search.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [full]);
   const needle = query.trim().toLowerCase();
   const matching = events.filter(
     (e) =>
@@ -268,28 +346,61 @@ function EventFeed({
       </div>
       {full && (
         <div className="filter-bar">
-          <label>
+          <label className="search-field">
             Search records
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Agent, job, or transaction"
-            />
+            <span className="search-wrap">
+              <input
+                ref={search}
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Agent, job, or transaction"
+                aria-keyshortcuts="/"
+              />
+              {!query && (
+                <kbd aria-hidden="true" className="kbd-hint">
+                  /
+                </kbd>
+              )}
+            </span>
           </label>
-          <label>
-            Event type
-            <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-              <option value="all">All events</option>
-              {Array.from(new Set(events.map((e) => e.type)))
-                .sort()
-                .map((type) => (
-                  <option key={type} value={type}>
-                    {eventNames[type] || type}
-                  </option>
-                ))}
-            </select>
-          </label>
+          <div className="chip-group" role="group" aria-label="Event type">
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={filter === "all"}
+              onClick={() => setFilter("all")}
+            >
+              All events <span className="chip-count">{events.length}</span>
+            </button>
+            {counts.map(([type, count]) => (
+              <button
+                type="button"
+                key={type}
+                className="chip"
+                aria-pressed={filter === type}
+                onClick={() => setFilter(filter === type ? "all" : type)}
+              >
+                {eventNames[type] || type}{" "}
+                <span className="chip-count">{count}</span>
+              </button>
+            ))}
+          </div>
+          {(query || filter !== "all") && (
+            <p className="result-count" role="status">
+              {matching.length} of {events.length} records
+              <button
+                type="button"
+                className="text-btn"
+                onClick={() => {
+                  setQuery("");
+                  setFilter("all");
+                }}
+              >
+                Clear filters
+              </button>
+            </p>
+          )}
         </div>
       )}
       {visible.length ? (
@@ -319,8 +430,11 @@ function EventFeed({
                   </span>
                   <span className="row-tx mono">{short(e.txId)}</span>
                   <span className="row-seq mono">#{e.sequence}</span>
-                  <span className="row-time mono">
-                    {utcDate(eventDate(e.timestamp))}
+                  <span
+                    className="row-time"
+                    title={utcDate(eventDate(e.timestamp), true)}
+                  >
+                    <Ago at={eventDate(e.timestamp)} />
                   </span>
                   <span className="expand-marker" aria-hidden="true">
                     {expanded ? "−" : "+"}
@@ -328,7 +442,19 @@ function EventFeed({
                 </button>
                 {expanded && (
                   <div className="event-evidence" id={"evidence-" + e.sequence}>
-                    {e.detail && <p>{e.detail}</p>}
+                    {e.detail && (
+                      <ul className="payload-list" aria-label="Payload">
+                        {e.detail.split(" · ").map((part, i) => {
+                          const [key, ...rest] = part.split(" = ");
+                          return (
+                            <li key={i}>
+                              <span>{key}</span>
+                              <code>{rest.join(" = ")}</code>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                     <dl className="facts">
                       <dt>Event type</dt>
                       <dd>{e.type}</dd>
@@ -336,18 +462,35 @@ function EventFeed({
                       <dd>{utcDate(eventDate(e.timestamp), true)}</dd>
                       <dt>Job ID</dt>
                       <dd>{e.jobId || "—"}</dd>
+                      <dt>Agent</dt>
+                      <dd>{e.agent || "—"}</dd>
                       <dt>Transaction</dt>
                       <dd>
-                        {link ? (
-                          <a href={link} target="_blank" rel="noreferrer">
-                            {e.txId}
-                          </a>
+                        {e.txId ? (
+                          <Copyable value={e.txId} label="transaction hash">
+                            {link ? (
+                              <a href={link} target="_blank" rel="noreferrer">
+                                {e.txId}
+                                <span className="ext" aria-hidden="true">
+                                  ↗
+                                </span>
+                              </a>
+                            ) : (
+                              e.txId
+                            )}
+                          </Copyable>
                         ) : (
-                          e.txId || "—"
+                          "—"
                         )}
                       </dd>
                       <dt>Payload hash</dt>
-                      <dd>{e.payloadHash || "—"}</dd>
+                      <dd>
+                        {e.payloadHash ? (
+                          <Copyable value={e.payloadHash} label="payload hash" />
+                        ) : (
+                          "—"
+                        )}
+                      </dd>
                     </dl>
                   </div>
                 )}
@@ -363,6 +506,24 @@ function EventFeed({
         </p>
       )}
     </section>
+  );
+}
+
+function scoreLabel(score: number) {
+  return score >= 70 ? "Trusted" : score >= 40 ? "Building trust" : "High risk";
+}
+
+function ScoreMeter({ score, wide }: { score?: number; wide?: boolean }) {
+  if (score === undefined) return null;
+  const tone = score >= 70 ? "positive" : score >= 40 ? "warning" : "negative";
+  return (
+    <span
+      className={"score-meter " + tone + (wide ? " wide" : "")}
+      role="img"
+      aria-label={"Reputation " + score + " of 100"}
+    >
+      <i style={{ width: Math.max(0, Math.min(100, score)) + "%" }} />
+    </span>
   );
 }
 
@@ -426,30 +587,25 @@ function Profiles({
               onClick={() => open(agent.name)}
               aria-pressed={full && selected?.name === agent.name}
             >
-              <span className={"avatar avatar-" + (i % 3)} aria-hidden="true">
-                {["buyer", "honest", "rogue"].includes(
-                  agent.name.split(".")[0],
-                ) ? (
-                  <img
-                    alt=""
-                    src={
-                      (process.env.NEXT_PUBLIC_BASE_PATH ?? "") +
-                      "/visuals/" +
-                      agent.name.split(".")[0] +
-                      ".webp"
-                    }
-                  />
-                ) : (
-                  agent.name.slice(0, 1).toUpperCase()
-                )}
-              </span>
+              {agent.name.split(".")[0] in roleIcons ? (
+                <RoleIcon name={iconFor(agent.name)} />
+              ) : (
+                <span className={"avatar avatar-" + (i % 3)} aria-hidden="true">
+                  {agent.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
               <span className="profile-name">
                 <strong>{agent.name}</strong>
-                <small>{agent.role || "Agent"}</small>
+                <small>
+                  {agent.role || "Agent"}
+                  {agent.jobs !== undefined &&
+                    " · " + agent.jobs + (agent.jobs === 1 ? " job" : " jobs")}
+                </small>
               </span>
               <span className="score">
                 {agent.score ?? "—"}
                 <small>Score</small>
+                <ScoreMeter score={agent.score} />
               </span>
             </button>
           ))}
@@ -469,9 +625,27 @@ function Profiles({
             <div className="profile-detail">
               <p className="eyebrow">Resolved profile</p>
               <h3>{selected.name}</h3>
+              {selected.score !== undefined && (
+                <div className="reputation">
+                  <span className="reputation-score">
+                    {selected.score}
+                    <small>/100</small>
+                  </span>
+                  <ScoreMeter score={selected.score} wide />
+                  <span className="reputation-label">
+                    {scoreLabel(selected.score)}
+                  </span>
+                </div>
+              )}
               <dl className="facts">
                 <dt>Address</dt>
-                <dd>{selected.address || "Unavailable"}</dd>
+                <dd>
+                  {selected.address ? (
+                    <Copyable value={selected.address} label="address" />
+                  ) : (
+                    "Unavailable"
+                  )}
+                </dd>
                 <dt>Reputation</dt>
                 <dd>{selected.score ?? "Unavailable"}</dd>
                 <dt>Jobs</dt>
@@ -503,25 +677,82 @@ function PolicyEditor({
   policy,
   submit,
   busy,
+  profiles,
 }: {
   policy: WalletPolicy;
   submit: ConsoleProps["onPolicy"];
   busy?: boolean;
+  profiles: AgentProfile[];
 }) {
-  const [cap, setCap] = useState(policy.dailyCap),
-    [max, setMax] = useState(policy.perTxMax);
-  const [expiry, setExpiry] = useState(localDateInput(policy.expiry)),
-    [allow, setAllow] = useState(policy.allowlist.join("\n"));
+  const initial = useMemo(
+    () => ({
+      cap: policy.dailyCap,
+      max: policy.perTxMax,
+      expiry: localDateInput(policy.expiry),
+      allow: policy.allowlist.join("\n"),
+    }),
+    [policy],
+  );
+  const [cap, setCap] = useState(initial.cap),
+    [max, setMax] = useState(initial.max);
+  const [expiry, setExpiry] = useState(initial.expiry),
+    [allow, setAllow] = useState(initial.allow);
   const [sending, setSending] = useState(false),
     [confirm, setConfirm] = useState(false),
-    [feedback, setFeedback] = useState("");
+    [feedback, setFeedback] = useState(""),
+    [ok, setOk] = useState(false);
+  const now = Date.now();
   const locked = sending || busy || policy.revoked;
+  const dirty =
+    cap !== initial.cap ||
+    max !== initial.max ||
+    expiry !== initial.expiry ||
+    allow !== initial.allow;
+  const entries = Array.from(
+    new Set(
+      allow
+        .split(/[,\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  );
+  const names = new Map(
+    profiles
+      .filter((p) => p.address)
+      .map((p) => [p.address!.toLowerCase(), p.name] as const),
+  );
+  const daily = asDecimal(cap),
+    single = asDecimal(max);
+  const limitError =
+    cap && daily === null
+      ? "Daily cap must be a nonnegative number."
+      : max && single === null
+        ? "Per-transaction limit must be a nonnegative number."
+        : daily !== null && single !== null && single > daily
+          ? "Per-transaction limit cannot exceed the daily cap."
+          : "";
+  const expiryMs = new Date(expiry).getTime();
+  const expiryHint = !expiry
+    ? ""
+    : !Number.isFinite(expiryMs)
+      ? ""
+      : expiryMs <= now
+        ? "This time is in the past. Choose a future expiry."
+        : "Agent authority " + relativeTime(expiryMs, now).replace(/^in /, "ends in ") + ".";
+  function reset() {
+    setCap(initial.cap);
+    setMax(initial.max);
+    setExpiry(initial.expiry);
+    setAllow(initial.allow);
+    setFeedback("");
+  }
   async function send(action: PolicyDraft | "revoke") {
     if (locked) return;
     setSending(true);
     setFeedback("");
     try {
       await submit(action);
+      setOk(true);
       setFeedback(
         action === "revoke"
           ? "Agent authority revoked."
@@ -529,6 +760,7 @@ function PolicyEditor({
       );
       setConfirm(false);
     } catch (err) {
+      setOk(false);
       setFeedback(
         err instanceof Error ? err.message : "The wallet action failed.",
       );
@@ -538,9 +770,8 @@ function PolicyEditor({
   }
   function save(e: FormEvent) {
     e.preventDefault();
-    const daily = asDecimal(cap),
-      single = asDecimal(max),
-      end = Math.floor(new Date(expiry).getTime() / 1000);
+    const end = Math.floor(new Date(expiry).getTime() / 1000);
+    setOk(false);
     if (daily === null || single === null || single > daily) {
       setFeedback(
         "Enter nonnegative limits with a per-transaction maximum at or below the daily cap.",
@@ -551,15 +782,7 @@ function PolicyEditor({
       setFeedback("Choose a future expiry time.");
       return;
     }
-    const list = Array.from(
-      new Set(
-        allow
-          .split(/[,\s]+/)
-          .map((s) => s.trim())
-          .filter(Boolean),
-      ),
-    );
-    void send({ dailyCap: cap, perTxMax: max, expiry: end, allowlist: list });
+    void send({ dailyCap: cap, perTxMax: max, expiry: end, allowlist: entries });
   }
   return (
     <div className="policy-layout">
@@ -569,8 +792,17 @@ function PolicyEditor({
             <p className="eyebrow">Owner controls</p>
             <h2>Spending policy</h2>
           </div>
+          {dirty && !policy.revoked && (
+            <span className="state-chip warning">Unsaved changes</span>
+          )}
         </div>
-        <form onSubmit={save}>
+        {policy.revoked && (
+          <p className="notice error">
+            This wallet’s agent key has been revoked. Its policy can no longer
+            be changed.
+          </p>
+        )}
+        <form onSubmit={save} noValidate={false}>
           <fieldset disabled={locked}>
             <div className="field-pair">
               <label>
@@ -579,6 +811,7 @@ function PolicyEditor({
                   value={cap}
                   onChange={(e) => setCap(e.target.value)}
                   inputMode="decimal"
+                  aria-invalid={!!limitError && daily === null}
                   required
                 />
               </label>
@@ -588,19 +821,41 @@ function PolicyEditor({
                   value={max}
                   onChange={(e) => setMax(e.target.value)}
                   inputMode="decimal"
+                  aria-invalid={!!limitError && daily !== null}
+                  aria-describedby="limit-help"
                   required
                 />
               </label>
             </div>
+            <p
+              className={"help" + (limitError ? " invalid" : "")}
+              id="limit-help"
+            >
+              {limitError ||
+                (daily && single !== null
+                  ? "A single payment can use up to " +
+                    Number((single * 1000n) / daily) / 10 +
+                    "% of the daily cap."
+                  : "The agent can never spend more than the daily cap in 24 hours.")}
+            </p>
             <label>
               Expiry (local time)
               <input
                 type="datetime-local"
                 value={expiry}
                 onChange={(e) => setExpiry(e.target.value)}
+                aria-describedby="expiry-help"
                 required
               />
             </label>
+            <p
+              className={
+                "help" + (expiryHint.startsWith("This time") ? " invalid" : "")
+              }
+              id="expiry-help"
+            >
+              {expiryHint || "After this time the agent can no longer spend."}
+            </p>
             <label>
               Counterparty allowlist
               <textarea
@@ -608,19 +863,60 @@ function PolicyEditor({
                 value={allow}
                 onChange={(e) => setAllow(e.target.value)}
                 aria-describedby="allow-help"
+                spellCheck={false}
               />
             </label>
             <p className="help" id="allow-help">
               Enter one address or ENS name per line. Names resolve when you
               save.
             </p>
+            {entries.length > 0 && (
+              <ul className="allow-preview" aria-label="Allowlist preview">
+                {entries.map((entry) => {
+                  const known = names.get(entry.toLowerCase());
+                  const ens = !entry.startsWith("0x");
+                  return (
+                    <li key={entry} title={entry}>
+                      <span
+                        className={"allow-dot" + (known || ens ? " named" : "")}
+                        aria-hidden="true"
+                      />
+                      {known ? (
+                        <>
+                          <strong>{known}</strong>
+                          <small>{short(entry)}</small>
+                        </>
+                      ) : ens ? (
+                        <strong>{entry}</strong>
+                      ) : (
+                        <span className="mono">{short(entry)}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
             {!policy.revoked && (
-              <button className="solid-btn">Save policy</button>
+              <div className="form-actions">
+                <button className="solid-btn" disabled={!!limitError}>
+                  Save policy
+                </button>
+                {dirty && (
+                  <button type="button" className="text-btn" onClick={reset}>
+                    Discard changes
+                  </button>
+                )}
+              </div>
             )}
           </fieldset>
         </form>
-        <p role="status" className="form-feedback">
-          {feedback || (sending ? "Waiting for confirmation…" : "")}
+        <p
+          role="status"
+          className={
+            "form-feedback" + (feedback ? (ok ? " success" : " failure") : "")
+          }
+        >
+          {feedback || (sending ? "Waiting for wallet confirmation…" : "")}
         </p>
       </section>
       <section className="surface wallet-details">
@@ -628,29 +924,45 @@ function PolicyEditor({
         <h2>Agent authority</h2>
         <dl className="facts">
           <dt>Wallet</dt>
-          <dd>{policy.address}</dd>
+          <dd>
+            <Copyable value={policy.address} label="wallet address" />
+          </dd>
           <dt>Owner</dt>
-          <dd>{policy.owner}</dd>
+          <dd>
+            <Copyable value={policy.owner} label="owner address" />
+          </dd>
           {policy.agentKey && (
             <>
               <dt>Agent key</dt>
-              <dd>{policy.agentKey}</dd>
+              <dd>
+                <Copyable value={policy.agentKey} label="agent key" />
+              </dd>
             </>
           )}
           <dt>Balance</dt>
           <dd>
             {policy.balance} {policy.symbol}
           </dd>
+          <dt>Spent today</dt>
+          <dd>
+            {policy.spent} / {policy.dailyCap} {policy.symbol}
+          </dd>
+          <dt>Expiry</dt>
+          <dd>{expiryText(policy.expiry, now)}</dd>
           <dt>Revoked</dt>
           <dd>{policy.revoked ? "Yes" : "No"}</dd>
         </dl>
         {!policy.revoked && (
           <div className="revoke">
+            <p className="eyebrow danger-eyebrow">Danger zone</p>
             {confirm ? (
               <>
-                <p>Revocation permanently disables this wallet’s agent key.</p>
+                <p>
+                  Revocation <strong>permanently</strong> disables this
+                  wallet’s agent key. This cannot be undone.
+                </p>
                 <button
-                  className="danger-btn"
+                  className="danger-btn solid"
                   disabled={locked}
                   onClick={() => void send("revoke")}
                 >
@@ -665,13 +977,16 @@ function PolicyEditor({
                 </button>
               </>
             ) : (
-              <button
-                className="danger-btn"
-                disabled={locked}
-                onClick={() => setConfirm(true)}
-              >
-                Revoke agent
-              </button>
+              <>
+                <p>Stop this agent from spending, immediately and for good.</p>
+                <button
+                  className="danger-btn"
+                  disabled={locked}
+                  onClick={() => setConfirm(true)}
+                >
+                  Revoke agent
+                </button>
+              </>
             )}
           </div>
         )}
@@ -680,50 +995,193 @@ function PolicyEditor({
   );
 }
 
-const viewTitles: Record<View, string> = {
-  Overview: "Operations overview",
-  Activity: "Audit activity",
-  Agents: "Agent identities",
-  Policy: "Wallet policy",
+const sectionInfo: Record<View, { kicker: string; title: string; text: string }> = {
+  Overview: {
+    kicker: "Agent commerce console",
+    title: "Operations overview",
+    text: "Live spending limits and audit outcomes for the Aegis policy wallet.",
+  },
+  Activity: {
+    kicker: "Audit trail",
+    title: "Audit activity",
+    text: "Every job, bond, verdict and spend, confirmed against its on-chain receipt.",
+  },
+  Agents: {
+    kicker: "Reputation",
+    title: "Agent identities",
+    text: "Portable agent reputations, resolved from ENS text records.",
+  },
+  Policy: {
+    kicker: "Policy wallet",
+    title: "Wallet policy",
+    text: "Change what the agent may spend, until when, and with whom.",
+  },
+  Reports: {
+    kicker: "Paid reports",
+    title: "Account reports",
+    text: "Buy a verified report on how much HBAR entered or left an account.",
+  },
 };
 
-export default function Console({
-  data,
-  onPolicy,
-  onSelectProfile,
-  onRefresh,
-  error,
-  busy,
-  initialAgent,
-  ledger,
-  showLedger,
-  deploymentStatus,
-}: ConsoleProps) {
-  const [view, setView] = useState<View | "Presentation">("Presentation"),
-    [profile, setProfile] = useState<AgentProfile | null>(null);
-  const [requesting, setRequesting] = useState(false),
-    [failure, setFailure] = useState("");
-  const request = useRef(0);
-  const deepLink = useRef("");
+function PageHead({ view, children }: { view: View; children?: React.ReactNode }) {
+  const info = sectionInfo[view];
+  return (
+    <div className="titlebar">
+      <div>
+        <p className="eyebrow title-kicker">{info.kicker}</p>
+        <h1 className="section-title" id="page-title">
+          {info.title}
+        </h1>
+        <p className="section-lede">{info.text}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** Live/synced indicator and manual refresh, shown on every data page. */
+function LiveStatus({ live }: { live: ConsoleProps }) {
+  const [synced, setSynced] = useState<number | null>(null);
+  useEffect(() => {
+    if (live.data.auditReady || live.data.policy) setSynced(Date.now());
+  }, [live.data]);
+  const ok = !live.error && !!synced;
+  return (
+    <div className="workspace-status source-actions">
+      <span
+        role="status"
+        className={"live-pill" + (ok ? " live" : live.busy ? " loading" : " idle")}
+      >
+        <i aria-hidden="true" />
+        {live.data.network === "Local rehearsal" ? "Local chain" : "Testnet"}
+        <span className="live-sub">
+          {live.busy ? (
+            "Updating…"
+          ) : synced ? (
+            <Ago at={synced} prefix="Synced " />
+          ) : (
+            "Connecting…"
+          )}
+        </span>
+      </span>
+      <button
+        type="button"
+        className="refresh-btn"
+        onClick={live.onRefresh}
+        disabled={live.busy}
+        aria-label="Refresh workspace"
+      >
+        <RefreshIcon spinning={live.busy} />
+        {live.busy ? "Updating" : "Refresh"}
+      </button>
+    </div>
+  );
+}
+
+function OverviewPage({ live, go }: { live: ConsoleProps; go: (v: View) => void }) {
+  const { data, showLedger } = live;
   const events = useMemo(
     () => [...data.events].sort((a, b) => b.sequence - a.sequence),
     [data.events],
   );
   const blocked = events.filter((e) => e.type === "SPEND_BLOCKED").length;
-  const verified = events.filter(
-    (e) => e.type === "VERDICT" && e.verdict === true,
-  ).length;
-  const slashed = events.filter(
-    (e) => e.type === "VERDICT" && e.verdict === false,
-  ).length;
+  const verified = events.filter((e) => e.type === "VERDICT" && e.verdict === true).length;
+  const slashed = events.filter((e) => e.type === "VERDICT" && e.verdict === false).length;
   const latest = events[0];
+  const outcomeTotal = verified + blocked + slashed;
+  return (
+    <div className="overview-grid">
+      <WalletSummary policy={data.policy} open={() => go("Policy")} />
+      <section className="surface outcomes">
+        <div className="section-head">
+          <div>
+            <p className="eyebrow">Audit summary</p>
+            <h2 className="card-title">Aegis outcomes</h2>
+          </div>
+        </div>
+        {data.auditReady && outcomeTotal > 0 ? (
+          <div
+            className="outcome-bar"
+            role="img"
+            aria-label={`${verified} verified, ${blocked} blocked, ${slashed} slashed`}
+          >
+            <i className="ok" style={{ flexGrow: verified }} />
+            <i className="blocked" style={{ flexGrow: blocked }} />
+            <i className="slashed" style={{ flexGrow: slashed }} />
+          </div>
+        ) : (
+          // Empty track while loading keeps the card's height steady.
+          !data.auditReady && <div className="outcome-bar" aria-hidden="true" />
+        )}
+        <dl className="outcome-list">
+          <div>
+            <dt>
+              <i className="out-dot ok" />
+              Verified jobs
+            </dt>
+            <dd>{data.auditReady ? verified : "—"}</dd>
+          </div>
+          <div>
+            <dt>
+              <i className="out-dot blocked" />
+              Blocked spends
+            </dt>
+            <dd>{data.auditReady ? blocked : "—"}</dd>
+          </div>
+          <div>
+            <dt>
+              <i className="out-dot slashed" />
+              Slashed bonds
+            </dt>
+            <dd>{data.auditReady ? slashed : "—"}</dd>
+          </div>
+        </dl>
+        <div className="outcome-foot">
+          <span>
+            {latest ? (
+              <Ago at={eventDate(latest.timestamp)} prefix="Last record " />
+            ) : data.auditReady ? (
+              "No records yet"
+            ) : (
+              "Last record loading…"
+            )}
+          </span>
+          {showLedger && (
+            <button type="button" className="text-btn" onClick={() => go("Activity")}>
+              View network activity
+            </button>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function ActivityPage({ live }: { live: ConsoleProps }) {
+  const events = useMemo(
+    () => [...live.data.events].sort((a, b) => b.sequence - a.sequence),
+    [live.data.events],
+  );
+  return (
+    <>
+      <EventFeed events={events} full all={() => undefined} />
+      {live.showLedger && <LedgerPanel ledger={live.ledger} full open={() => undefined} />}
+    </>
+  );
+}
+
+function AgentsPage({ live }: { live: ConsoleProps }) {
+  const { data, onSelectProfile } = live;
+  const [profile, setProfile] = useState<AgentProfile | null>(null);
+  const [requesting, setRequesting] = useState(false),
+    [failure, setFailure] = useState("");
+  const request = useRef(0);
+  const deepLink = useRef("");
   async function select(name: string) {
-    navigate("Agents");
     const lookup = ++request.current;
-    const existing =
-      data.profiles.find((p) => p.name.toLowerCase() === name.toLowerCase()) ??
-      null;
-    setProfile(existing);
+    setProfile(
+      data.profiles.find((p) => p.name.toLowerCase() === name.toLowerCase()) ?? null,
+    );
     setFailure("");
     setRequesting(true);
     try {
@@ -731,228 +1189,116 @@ export default function Console({
       if (lookup === request.current && result) setProfile(result);
     } catch (err) {
       if (lookup === request.current)
-        setFailure(
-          err instanceof Error ? err.message : "Profile lookup failed.",
-        );
+        setFailure(err instanceof Error ? err.message : "Profile lookup failed.");
     } finally {
       if (lookup === request.current) setRequesting(false);
     }
   }
+  // Deep link: /agents/?agent=name resolves that profile once the deployment is known.
   useEffect(() => {
-    if (
-      initialAgent &&
-      data.topic &&
-      deepLink.current !== initialAgent &&
-      (!window.location.hash || window.location.hash === "#agents")
-    ) {
-      deepLink.current = initialAgent;
-      void select(initialAgent);
+    const agent = new URLSearchParams(window.location.search).get("agent")?.trim();
+    if (agent && data.topic && deepLink.current !== agent) {
+      deepLink.current = agent;
+      void select(agent);
     }
-  }, [initialAgent, data.profiles, onSelectProfile, data.topic]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.topic, data.profiles]);
+  return (
+    <Profiles
+      profiles={data.profiles}
+      full
+      canResolve={!!data.topic}
+      selected={profile}
+      open={select}
+      requesting={requesting}
+      failure={failure}
+    />
+  );
+}
+
+function PolicyPage({ live }: { live: ConsoleProps }) {
+  const { data } = live;
+  return data.policy ? (
+    <PolicyEditor
+      key={[
+        data.policy.address,
+        data.policy.dailyCap,
+        data.policy.perTxMax,
+        data.policy.expiry,
+        data.policy.allowlist.join(","),
+        data.policy.revoked,
+      ].join("|")}
+      policy={data.policy}
+      submit={live.onPolicy}
+      busy={live.busy}
+      profiles={data.profiles}
+    />
+  ) : (
+    <p className="notice">No wallet policy is available.</p>
+  );
+}
+
+/** Old single-page links (#activity, ?agent=, ?mode=) now open their page. */
+function legacyRoute(): string | null {
+  const url = new URL(window.location.href);
+  const hash = url.hash.slice(1);
+  const byHash: Record<string, View> = {
+    console: "Overview",
+    activity: "Activity",
+    agents: "Agents",
+    policy: "Policy",
+    reports: "Reports",
+  };
+  if (byHash[hash]) return routes[byHash[hash]] + url.search;
+  if (url.searchParams.has("agent")) return routes.Agents + url.search;
+  if (url.searchParams.has("mode")) return routes.Overview + url.search;
+  return null;
+}
+
+export type PageView = View | "Home";
+
+export default function Console({ view }: { view: PageView }) {
+  const live = useLive();
+  const router = useRouter();
+  const go = useCallback((next: View, query = "") => router.push(routes[next] + query), [router]);
+  const profile = useCallback(
+    (name: string) => go("Agents", "?agent=" + encodeURIComponent(name)),
+    [go],
+  );
   useEffect(() => {
-    const readRoute = () => setView(locationView());
-    readRoute();
-    window.addEventListener("popstate", readRoute);
-    window.addEventListener("hashchange", readRoute);
-    return () => {
-      window.removeEventListener("popstate", readRoute);
-      window.removeEventListener("hashchange", readRoute);
-    };
-  }, []);
-  function navigate(next: View | "Presentation") {
-    setView(next);
-    const url = new URL(window.location.href);
-    if (url.hash !== "#" + anchors[next]) {
-      url.hash = anchors[next];
-      window.history.pushState(null, "", url);
-    }
-    window.scrollTo({ top: 0 });
-  }
-  if (view === "Presentation")
+    if (view !== "Home") return;
+    const target = legacyRoute();
+    if (target) router.replace(target);
+  }, [view, router]);
+
+  if (view === "Home")
     return (
-      <Presentation
-        data={data}
-        ledger={ledger}
-        open={navigate}
-        profile={select}
-      />
+      <div className="aegis home">
+        <Presentation data={live.data} ledger={live.ledger} open={go} profile={profile} />
+        <Closing />
+      </div>
     );
 
   return (
-    <div className="aegis">
-      <a className="skip" href="#main">
-        Skip to workspace
-      </a>
-      <header className="topbar">
-        <div className="bar-inner">
-          <Brand onClick={() => navigate("Presentation")} />
-          <nav aria-label="Workspace">
-            {views.map((item) => (
-              <button
-                key={item}
-                onClick={() => navigate(item)}
-                aria-current={view === item ? "page" : undefined}
-              >
-                {item}
-              </button>
-            ))}
-            <Link className="reports-nav-link" href="/reports/">Reports</Link>
-          </nav>
-          <div className="network-tag">
-            <span className="network-glyph" aria-hidden="true">
-              ◎
-            </span>
-            {data.network}
-          </div>
-        </div>
-      </header>
-      <main id="main" className="workspace">
-        <div className="titlebar">
-          <div>
-            <p className="eyebrow title-kicker">Agent commerce console</p>
-            <h1>{viewTitles[view]}</h1>
-          </div>
-          <div className="source-actions">
-            <span className="source-tag live">
-              {data.network === "Local rehearsal" ? "Local chain" : "Testnet"}
-            </span>
-            <button
-              className="refresh-btn"
-              onClick={onRefresh}
-              disabled={busy}
-              aria-label="Refresh workspace"
-            >
-              {busy ? "Updating…" : "Refresh"}
-            </button>
-          </div>
-        </div>
-        {error && (
-          <p role="alert" className="notice error">
-            {error}
-          </p>
-        )}
-        {deploymentStatus && <p className="notice">{deploymentStatus}</p>}
-        {showLedger && (view === "Overview" || view === "Activity") && (
-          <LedgerPanel
-            ledger={ledger}
-            full={view === "Activity"}
-            open={() => navigate("Activity")}
-          />
-        )}
-        {view === "Overview" && (
-          <>
-            <div className="overview-grid">
-              <WalletSummary
-                policy={data.policy}
-                open={() => navigate("Policy")}
-              />
-              <section className="surface outcomes">
-                <div className="section-head">
-                  <div>
-                    <p className="eyebrow">Audit summary</p>
-                    <h2>Aegis outcomes</h2>
-                  </div>
-                </div>
-                <dl className="outcome-list">
-                  <div>
-                    <dt>
-                      <i className="out-dot ok" />
-                      Verified jobs
-                    </dt>
-                    <dd>{data.auditReady ? verified : "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <i className="out-dot blocked" />
-                      Blocked spends
-                    </dt>
-                    <dd>{data.auditReady ? blocked : "—"}</dd>
-                  </div>
-                  <div>
-                    <dt>
-                      <i className="out-dot slashed" />
-                      Slashed bonds
-                    </dt>
-                    <dd>{data.auditReady ? slashed : "—"}</dd>
-                  </div>
-                </dl>
-              </section>
-            </div>
-            <div className="evidence-grid">
-              <EventFeed
-                events={events}
-                full={false}
-                all={() => navigate("Activity")}
-              />
-              <Profiles
-                profiles={data.profiles}
-                full={false}
-                selected={null}
-                open={select}
-                requesting={false}
-                failure=""
-              />
-            </div>
-          </>
-        )}
-        {view === "Activity" && (
-          <EventFeed
-            key="all-events"
-            events={events}
-            full
-            all={() => undefined}
-          />
-        )}
-        {view === "Agents" && (
-          <Profiles
-            profiles={data.profiles}
-            full
-            canResolve={!!data.topic}
-            selected={profile}
-            open={select}
-            requesting={requesting}
-            failure={failure}
-          />
-        )}
-        {view === "Policy" &&
-          (data.policy ? (
-            <PolicyEditor
-              key={[
-                data.policy.address,
-                data.policy.dailyCap,
-                data.policy.perTxMax,
-                data.policy.expiry,
-                data.policy.allowlist.join(","),
-                data.policy.revoked,
-              ].join("|")}
-              policy={data.policy}
-              submit={onPolicy}
-              busy={busy}
-            />
-          ) : (
-            <p className="notice">No wallet policy is available.</p>
-          ))}
-        <footer className="context-footer">
-          <span>
-            Audit topic <strong>{data.topic || "Unavailable"}</strong>
-          </span>
-          {data.topic && data.network === "Hedera testnet" && (
-            <a
-              href={
-                "https://hashscan.io/testnet/topic/" +
-                encodeURIComponent(data.topic)
-              }
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open HCS topic
-            </a>
+    <div className="aegis page-view">
+      <SiteHeader />
+      <main className="workspace" id="main">
+        <section className="ws-section" aria-labelledby="page-title">
+          <PageHead view={view}>{view !== "Reports" && <LiveStatus live={live} />}</PageHead>
+          {view !== "Reports" && live.error && (
+            <p role="alert" className="notice error">
+              {live.error}
+            </p>
           )}
-          <span>
-            Latest sequence{" "}
-            <strong>{latest ? "#" + latest.sequence : "—"}</strong>
-          </span>
-        </footer>
+          {view !== "Reports" && live.deploymentStatus && (
+            <p className="notice">{live.deploymentStatus}</p>
+          )}
+          {view === "Overview" && <OverviewPage live={live} go={go} />}
+          {view === "Activity" && <ActivityPage live={live} />}
+          {view === "Agents" && <AgentsPage live={live} />}
+          {view === "Policy" && <PolicyPage live={live} />}
+          {view === "Reports" && <Reports embedded />}
+        </section>
       </main>
     </div>
   );

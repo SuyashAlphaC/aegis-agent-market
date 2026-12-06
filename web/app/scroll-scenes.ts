@@ -11,10 +11,20 @@ import {
 const duration = 39.6;
 // Hold the closing mark at the bottom of the landing page.
 const end = 37.2;
+/**
+ * The timeline is split across two stages on the page. The opening stage plays
+ * the hero through the record scene, then the console sections scroll past,
+ * and the closing stage plays the calibration scene at the very end.
+ */
+export const OPENING_END = 23;
+export const CLOSING_START = 27.6;
+export const TIMELINE_END = end;
+export type SceneRange = { start: number; stop: number };
+const fullRange: SceneRange = { start: 0, stop: end };
 export const chapters = [
   { name: "Overview", time: 0 },
   { name: "Wallet", time: 3.6 },
-  { name: "Verification", time: 13.8 },
+  { name: "Verification", time: 17.6 },
   { name: "Agents", time: 20.2 },
   { name: "Record", time: 24 },
   { name: "Calibration", time: 33.4 },
@@ -32,69 +42,14 @@ const pose = (alpha: number, transform: string): Keyframe => ({
 // centering on the parents so the same trajectories work in portrait and landscape.
 const tracks: Track[] = [
   [
-    ".paper-grid",
-    [
-      [0, opacity(1)],
-      [9.4, opacity(1)],
-      [10.7, opacity(0)],
-      [19.45, opacity(0)],
-      [19.95, opacity(0.22)],
-      [22.3, opacity(0.22)],
-      [23.2, opacity(0.72)],
-      [27.3, opacity(0.72)],
-      [28.4, opacity(0)],
-      [37.9, opacity(0)],
-      [39, opacity(1)],
-    ],
-  ],
-  [
     ".hero-copy",
     [
-      [0, opacity(1)],
+      // Hidden on the opening hero; the notes belong to the wallet (phone) scene.
+      [0, opacity(0)],
+      [2.8, opacity(0)],
+      [3.5, opacity(1)],
       [8.55, opacity(1)],
       [9.6, opacity(0)],
-      [38.1, opacity(0)],
-      [39.4, opacity(1)],
-    ],
-  ],
-  [
-    ".red-track",
-    [
-      [0, opacity(1)],
-      [8.55, opacity(1)],
-      [9.55, opacity(0)],
-      [38.15, opacity(0)],
-      [39.4, opacity(1)],
-    ],
-  ],
-  [
-    ".signal-l",
-    [
-      [0, { transform: "translateY(0) scaleX(1)" }],
-      [1.75, { transform: "translateY(0) scaleX(1)" }],
-      [4.3, { transform: "translateY(var(--left-travel)) scaleX(.55)" }],
-      [37.9, { transform: "translateY(var(--left-travel)) scaleX(.55)" }],
-      [39.4, { transform: "translateY(0) scaleX(1)" }],
-    ],
-  ],
-  [
-    ".signal-r",
-    [
-      [0, { transform: "translateY(0) scaleX(1)" }],
-      [1.75, { transform: "translateY(0) scaleX(1)" }],
-      [4.3, { transform: "translateY(var(--right-travel)) scaleX(.55)" }],
-      [37.9, { transform: "translateY(var(--right-travel)) scaleX(.55)" }],
-      [39.4, { transform: "translateY(0) scaleX(1)" }],
-    ],
-  ],
-  [
-    ".track-circle",
-    [
-      [0, { marginTop: "0cqh" }],
-      [1.8, { marginTop: "0cqh" }],
-      [4.4, { marginTop: "19cqh" }],
-      [37.9, { marginTop: "19cqh" }],
-      [39.4, { marginTop: "0cqh" }],
     ],
   ],
   [
@@ -108,11 +63,23 @@ const tracks: Track[] = [
     ],
   ],
   [
-    ".hero-word",
+    // The two words beside the head leave with the wordmark.
+    ".hero-flank",
     [
       [0, pose(1, "translateY(0)")],
-      [2.75, pose(1, "translateY(0)")],
-      [4.05, pose(0, "translateY(105%)")],
+      [0.55, pose(1, "translateY(0)")],
+      [1.5, pose(0, "translateY(-12%)")],
+      [38.1, pose(0, "translateY(-12%)")],
+      [39.4, pose(1, "translateY(0)")],
+    ],
+  ],
+  [
+    ".hero-word",
+    [
+      // Leaves completely before the phone starts rising at 1.82s.
+      [0, pose(1, "translateY(0)")],
+      [0.55, pose(1, "translateY(0)")],
+      [1.75, pose(0, "translateY(105%)")],
       [38.1, pose(0, "translateY(105%)")],
       [39.4, pose(1, "translateY(0)")],
     ],
@@ -142,130 +109,80 @@ const tracks: Track[] = [
     [
       [0, { transform: "scale(0)" }],
       [9.1, { transform: "scale(0)" }],
-      [9.9, { transform: "scale(.16,.055)" }],
+      // A circle grows from the centre to cover the screen, and shrinks
+      // back to nothing when the scene ends.
+      [9.9, { transform: "scale(.08)" }],
       [11.05, { transform: "scale(1.65)" }],
       [19.3, { transform: "scale(1.65)" }],
       [20.02, { transform: "scale(0)" }],
     ],
   ],
-  [
-    ".night-scene",
-    [
-      [0, opacity(0)],
-      [9.4, opacity(0)],
-      [10.65, opacity(1)],
-      [19.25, opacity(1)],
-      [19.87, opacity(0)],
-    ],
-  ],
-  [
-    ".sphere-motion",
-    [
-      [0, pose(0, "scale(.42)")],
-      [9.4, pose(0, "scale(.42)")],
-      [11.45, pose(1, "scale(1.08)")],
-      [13.35, pose(1, "scale(.85)")],
-      [18.9, pose(1, "scale(.85)")],
-      [19.68, pose(0, "scale(.66)")],
-    ],
-  ],
-  [
-    ".sphere-brain",
-    [
-      [9.4, { filter: "hue-rotate(0deg)" }],
-      [10.8, { filter: "hue-rotate(200deg) saturate(.86)" }],
-      [14.55, { filter: "hue-rotate(200deg) saturate(.86)" }],
-      [15.4, { filter: "hue-rotate(326deg) saturate(1.1)" }],
-      [16.9, { filter: "hue-rotate(326deg) saturate(1.1)" }],
-      [17.65, { filter: "hue-rotate(41deg) saturate(.83)" }],
-    ],
-  ],
-  [
-    ".night-axis",
-    [
-      [10, { rotate: "28deg" }],
-      [14.7, { rotate: "28deg" }],
-      [15.7, { rotate: "-26deg" }],
-      [17, { rotate: "-26deg" }],
-      [18.15, { rotate: "90deg" }],
-    ],
-  ],
-  [
-    ".orbit-chip",
-    [
-      [0, opacity(0)],
-      [12.65, pose(0, "translateY(-8%) scale(.7)")],
-      [13.45, pose(1, "translateY(0) scale(1)")],
-      [18.95, opacity(1)],
-      [19.55, opacity(0)],
-    ],
-  ],
-  [
-    ".scan-hand",
-    [
-      [0, pose(0, "translateY(-110%)")],
-      [29.05, pose(0, "translateY(-110%)")],
-      [30.1, pose(1, "translateY(-12%)")],
-      [30.55, pose(1, "translateY(0)")],
-      [32.0, pose(0, "translateY(-108%)")],
-    ],
-  ],
-  [
-    ".orbit-note-0",
-    [
-      [0, opacity(0)],
-      [12.8, pose(0, "translateX(-12%)")],
-      [13.5, pose(1, "translateX(0)")],
-      [14.65, opacity(1)],
-      [15.2, opacity(0)],
-    ],
-  ],
-  [
-    ".orbit-note-1",
-    [
-      [0, opacity(0)],
-      [14.9, pose(0, "translateX(12%)")],
-      [15.55, pose(1, "translateX(0)")],
-      [16.95, opacity(1)],
-      [17.42, opacity(0)],
-    ],
-  ],
-  [
-    ".orbit-note-2",
-    [
-      [0, opacity(0)],
-      [17.12, pose(0, "translateY(14%)")],
-      [17.87, pose(1, "translateY(0)")],
-      [18.97, opacity(1)],
-      [19.46, opacity(0)],
-    ],
-  ],
-  [
-    ".agent-scene",
-    [
-      [0, opacity(0)],
-      [19.45, pose(0, "translateY(6%)")],
-      [20.18, pose(1, "translateY(0)")],
-      [21.6, pose(1, "translateY(0)")],
-      [22.5, pose(0, "translateY(-9%)")],
-    ],
-  ],
+  // The dark scene: wordmark, then copy, then three boxes in turn; all stay
+  // until the scene ends and leave together.
   [
     ".record-scene",
     [
-      [0, opacity(0)],
-      [21.88, pose(0, "translateY(5%)")],
-      [22.87, pose(1, "translateY(0)")],
-      [27.17, pose(1, "translateY(0)")],
-      [28.05, pose(0, "translateY(-8%)")],
+      [0, pose(0, "translateY(3%)")],
+      [10.8, pose(0, "translateY(3%)")],
+      [11.4, pose(1, "translateY(0)")],
+      [18.5, pose(1, "translateY(0)")],
+      [19.25, pose(0, "translateY(-4%)")],
     ],
   ],
   [
     ".record-word",
     [
-      [0, { clipPath: "inset(0 100% 0 0)" }],
-      [22, { clipPath: "inset(0 100% 0 0)" }],
-      [23.55, { clipPath: "inset(0 0% 0 0)" }],
+      // Negative insets leave room for the blue glow around the letters.
+      [0, { clipPath: "inset(-150% 100% -150% -8%)" }],
+      [11.1, { clipPath: "inset(-150% 100% -150% -8%)" }],
+      [12.5, { clipPath: "inset(-150% -8% -150% -8%)" }],
+    ],
+  ],
+  [
+    ".record-copy",
+    [
+      [0, pose(0, "translateY(10px)")],
+      [12.3, pose(0, "translateY(10px)")],
+      [13, pose(1, "translateY(0)")],
+    ],
+  ],
+  [
+    ".orbit-note-0",
+    [
+      [0, pose(0, "translateY(18px)")],
+      [13.4, pose(0, "translateY(18px)")],
+      [14.2, pose(1, "translateY(0)")],
+      [18.5, pose(1, "translateY(0)")],
+      [19.25, pose(0, "translateY(-12px)")],
+    ],
+  ],
+  [
+    ".orbit-note-1",
+    [
+      [0, pose(0, "translateY(18px)")],
+      [14.8, pose(0, "translateY(18px)")],
+      [15.6, pose(1, "translateY(0)")],
+      [18.5, pose(1, "translateY(0)")],
+      [19.25, pose(0, "translateY(-12px)")],
+    ],
+  ],
+  [
+    ".orbit-note-2",
+    [
+      [0, pose(0, "translateY(18px)")],
+      [16.2, pose(0, "translateY(18px)")],
+      [17, pose(1, "translateY(0)")],
+      [18.5, pose(1, "translateY(0)")],
+      [19.25, pose(0, "translateY(-12px)")],
+    ],
+  ],
+  [
+    ".agent-scene",
+    [
+      // Holds until the opening stage ends, then the console scrolls in.
+      [0, opacity(0)],
+      [19.45, pose(0, "translateY(6%)")],
+      [20.18, pose(1, "translateY(0)")],
     ],
   ],
   [
@@ -278,14 +195,28 @@ const tracks: Track[] = [
       [38.79, opacity(0)],
     ],
   ],
+  // Loading ring: draws one lap from 12 o'clock around the mark, then pulses
+  // out before the mark moves aside.
   [
-    ".radial-rays",
+    ".loading-rings",
     [
-      [27.65, pose(0, "scale(.27) rotate(-18deg)")],
-      [29.5, pose(1, "scale(.68) rotate(-7deg)")],
-      [32.9, pose(1, "scale(1) rotate(0deg)")],
-      [34.2, opacity(1)],
-      [35.68, pose(0, "scale(.75) rotate(8deg)")],
+      [0, pose(0, "scale(.92)")],
+      [30.2, pose(0, "scale(.92)")],
+      [30.7, pose(1, "scale(1)")],
+      [34.9, pose(1, "scale(1)")],
+      [35.15, pose(1, "scale(1.04)")],
+      [35.6, pose(0, "scale(1.08)")],
+    ],
+  ],
+  [
+    ".ring-arc-0",
+    [
+      // One lap from 12 o'clock, then it holds closed. Hidden until it starts
+      // drawing so the round end-cap never shows as a dot.
+      [0, { strokeDashoffset: "100", opacity: 0 }],
+      [30.5, { strokeDashoffset: "100", opacity: 0 }],
+      [30.6, { strokeDashoffset: "99", opacity: 1 }],
+      [34.4, { strokeDashoffset: "0", opacity: 1 }],
     ],
   ],
   [
@@ -294,34 +225,77 @@ const tracks: Track[] = [
       [
         28,
         {
-          filter: "grayscale(1) contrast(.3) brightness(2.2)",
+          filter:
+            "grayscale(1) contrast(.3) brightness(2.2) drop-shadow(0 0 0px rgba(4, 89, 208, 0))",
           transform: "scale(.75)",
         },
       ],
       [
         31.25,
         {
-          filter: "grayscale(1) contrast(.3) brightness(2.2)",
+          filter:
+            "grayscale(1) contrast(.3) brightness(2.2) drop-shadow(0 0 0px rgba(4, 89, 208, 0))",
           transform: "scale(.9)",
         },
       ],
       [
         33.46,
         {
-          filter: "grayscale(0) contrast(1) brightness(1)",
+          filter:
+            "grayscale(0) contrast(1) brightness(1) drop-shadow(0 0 22px rgba(4, 89, 208, 0.85))",
+          transform: "scale(1)",
+        },
+      ],
+      // Glows while the rings load, then settles to plain black, no glow,
+      // as it moves beside the menu.
+      [
+        35.2,
+        {
+          filter:
+            "grayscale(0) contrast(1) brightness(1) drop-shadow(0 0 22px rgba(4, 89, 208, 0.85))",
+          transform: "scale(1)",
+        },
+      ],
+      [
+        36.4,
+        {
+          filter:
+            "grayscale(1) contrast(1) brightness(0.12) drop-shadow(0 0 0px rgba(4, 89, 208, 0))",
           transform: "scale(1)",
         },
       ],
     ],
   ],
+  // Closing: once the rings close, the mark moves aside and the menu appears.
   [
-    ".end-monogram",
+    ".radial-hub",
+    [
+      [0, { transform: "translate(0, 0) scale(1)" }],
+      [35.2, { transform: "translate(0, 0) scale(1)" }],
+      [
+        36.4,
+        {
+          transform:
+            "translate(var(--hub-x), var(--hub-y)) scale(var(--hub-scale))",
+        },
+      ],
+    ],
+  ],
+  [
+    ".closing-menu",
+    [
+      [0, pose(0, "translateX(28px)")],
+      [35.8, pose(0, "translateX(28px)")],
+      [36.9, pose(1, "translateX(0)")],
+    ],
+  ],
+  [
+    // Fades in with the menu.
+    ".closing-copyright",
     [
       [0, opacity(0)],
-      [35.2, pose(0, "scale(.85)")],
-      [36.27, pose(1, "scale(1)")],
-      [37.85, opacity(1)],
-      [38.6, opacity(0)],
+      [35.8, opacity(0)],
+      [36.9, opacity(1)],
     ],
   ],
 ];
@@ -330,30 +304,42 @@ function chapterAt(t: number) {
   if (t < 2.17) return 0;
   if (t < 9.56) return 1;
   if (t < 19.67) return 2;
-  if (t < 22.13) return 3;
+  // Agents is the last chapter of the opening stage.
+  if (t <= OPENING_END) return 3;
   if (t < 27.77) return 4;
   return 5;
 }
 
+// Time of the last Back/Forward navigation inside the app.
+let lastHistoryMove = -Infinity;
+if (typeof window !== "undefined")
+  window.addEventListener("popstate", () => {
+    lastHistoryMove = performance.now();
+  });
+
 export function useScrollScenes(
   stage: RefObject<HTMLElement | null>,
-  counter: RefObject<HTMLOutputElement | null>,
+  range: SceneRange = fullRange,
 ) {
+  const { start, stop } = range;
   const [chapter, setChapter] = useState(0);
+  const snap = useRef(false);
   const seek = useCallback(
     (time: number) => {
       const el = stage.current;
       if (!el || !el.parentElement) return;
       const rect = el.parentElement.getBoundingClientRect();
+      snap.current = true;
       window.scrollTo({
         top:
           window.scrollY +
           rect.top +
-          (time / end) * (rect.height - el.offsetHeight),
+          Math.min(1, Math.max(0, (time - start) / (stop - start))) *
+            (rect.height - el.offsetHeight),
         behavior: "instant",
       });
     },
-    [stage],
+    [stage, start, stop],
   );
   useEffect(() => {
     const el = stage.current,
@@ -375,35 +361,56 @@ export function useScrollScenes(
       a.pause();
       items.push(a);
     }
-    function draw() {
+    let rendered: number | null = null;
+    let previousTime = 0;
+    // Arriving with Back/Forward, the browser restores the old position a
+    // moment after the page mounts. Land on it instead of replaying the film.
+    const restoring =
+      performance.now() - lastHistoryMove < 1500 ||
+      (performance.getEntriesByType("navigation")[0] as
+        | PerformanceNavigationTiming
+        | undefined)?.type === "back_forward";
+    const snapUntil = restoring ? performance.now() + 1200 : 0;
+    let pending = 0;
+    function draw(timestamp: number) {
+      pending = 0;
       if (!el || !track) return;
       const rect = track.getBoundingClientRect();
-      const progress = Math.max(
-        0,
-        Math.min(1, -rect.top / Math.max(1, rect.height - el.offsetHeight)),
-      );
-      const time = progress * end;
+      const distance = Math.max(1, rect.height - el.offsetHeight);
+      // Fractional svh heights can leave the page's maximum scroll a sub-pixel
+      // short of the track's end; snap within a pixel so both ends are reached.
+      const travelled = -rect.top;
+      const target =
+        travelled >= distance - 1
+          ? 1
+          : travelled <= 1
+            ? 0
+            : Math.min(1, travelled / distance);
+      const restored = timestamp < snapUntil;
+      if (rendered === null || media.matches || snap.current || restored) {
+        rendered = target;
+        snap.current = false;
+      } else {
+        // Frame-rate-independent easing absorbs discrete wheel steps without hijacking scroll.
+        const elapsed = Math.min(64, timestamp - previousTime);
+        rendered += (target - rendered) * (1 - Math.exp(-elapsed / 85));
+        if (Math.abs(target - rendered) < 0.00005) rendered = target;
+      }
+      previousTime = timestamp;
+      const progress = rendered;
+      const time = start + progress * (stop - start);
       const next = chapterAt(time);
       const frame = media.matches && progress < 1 ? chapters[next].time : time;
       for (const animation of items) animation.currentTime = frame * 1000;
-      el.style.setProperty("--scroll-progress", String(progress));
       el.dataset.progress = progress.toFixed(4);
-      if (counter.current)
-        counter.current.value =
-          Math.round(progress * 100)
-            .toString()
-            .padStart(3, "0") + "%";
       setChapter(next);
+      if (progress !== target) schedule();
     }
-    let pending = 0;
     function schedule() {
       if (!pending)
-        pending = requestAnimationFrame(() => {
-          pending = 0;
-          draw();
-        });
+        pending = requestAnimationFrame(draw);
     }
-    draw();
+    draw(performance.now());
     const size = new ResizeObserver(schedule);
     size.observe(track);
     size.observe(el);
@@ -416,6 +423,6 @@ export function useScrollScenes(
       cancelAnimationFrame(pending);
       items.forEach((a) => a.cancel());
     };
-  }, [stage, counter]);
+  }, [stage, start, stop]);
   return { chapter, seek };
 }
